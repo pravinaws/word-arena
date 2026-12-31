@@ -691,14 +691,16 @@ export function PictureCrosswordPage() {
                 <span className="font-display" style={{ color: timeLeft <= 15 ? 'var(--neon-red)' : 'var(--neon-cyan)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                   <Clock size={16} /> {timeLeft}s
                 </span>
-                <button
-                  className="btn-ghost"
-                  style={{ padding: '6px 10px', fontSize: '0.76rem', borderColor: 'rgba(255,202,87,0.45)', color: 'var(--neon-gold)' }}
-                  title="Use 10 Coins to get a hint for the selected word"
-                  onClick={() => requestWordHint()}
-                >
-                  <Lightbulb size={14} className="text-gold" /> -10C
-                </button>
+                {playMode === 'solo' && (
+                  <button
+                    className="btn-ghost"
+                    style={{ padding: '6px 10px', fontSize: '0.76rem', borderColor: 'rgba(255,202,87,0.45)', color: 'var(--neon-gold)' }}
+                    title="Use 10 Coins to get a hint for the selected word"
+                    onClick={() => requestWordHint()}
+                  >
+                    <Lightbulb size={14} className="text-gold" /> -10C
+                  </button>
+                )}
               </div>
             </div>
 

@@ -1634,10 +1634,10 @@ export function KotlinPreviewPage() {
                           </button>
                         </div>
 
-                        {/* Pot + Live Status */}
+                        {/* Winning Prize + Live Status */}
                         <div style={{ background: '#121A36', borderRadius: 14, padding: 10, textAlign: 'center', border: '1px solid rgba(255,202,87,0.45)' }}>
-                          <div className="font-display text-gold" style={{ fontSize: '0.78rem' }}>
-                            🏆 POT {activeLobby.prizePoolCoins || 0}C • 70% WIN ({Math.round((activeLobby.prizePoolCoins || 0) * 0.7)}C)
+                          <div className="font-display text-gold" style={{ fontSize: '0.8rem' }}>
+                            🏆 WINNING PRIZE: {Math.floor((activeLobby.prizePoolCoins || (activeLobby.entryFeeCoins || 0) * (activeLobby.maxPlayers || 3)) * 0.7).toLocaleString()} COINS
                           </div>
                           {lobbyCountdown !== null ? (
                             <div className="font-display text-cyan" style={{ fontSize: '1.1rem', marginTop: 4 }}>
@@ -1661,28 +1661,9 @@ export function KotlinPreviewPage() {
                               <span className="font-display text-cyan" style={{ fontSize: '0.72rem' }}>
                                 WORDS: {lobbyCorrectWords.length}/{lobbyBoard.words?.length || 0}
                               </span>
-                              <button
-                                type="button"
-                                className="btn-ghost"
-                                style={{ padding: '3px 7px', fontSize: '0.64rem', color: '#FFCA57' }}
-                                onClick={async () => {
-                                  try {
-                                    const h = await apiRequest(`/crossword/${lobbyBoard.puzzleId}/hint`, {
-                                      method: 'POST',
-                                      body: JSON.stringify({ type: 'reveal_letter', wordId: lobbySelWordId || undefined, filledCells: lobbyEntries }),
-                                    });
-                                    soundEngine.coinUse();
-                                    const next = { ...lobbyEntries, [`${h.row},${h.col}`]: h.letter };
-                                    setLobbyEntries(next);
-                                    getArenaSocket().emit('cw:progress', { roomCode: activeLobby.roomCode, cells: next });
-                                    refreshUser();
-                                  } catch (err: any) {
-                                    setStatus(err.message || 'Need 10 Coins for hint');
-                                  }
-                                }}
-                              >
-                                💡 -10C
-                              </button>
+                              <span className="text-muted" style={{ fontSize: '0.62rem' }}>
+                                No Hints in Challenge
+                              </span>
                             </div>
 
                             {/* Private Synchronized Grid */}
@@ -1883,13 +1864,15 @@ export function KotlinPreviewPage() {
                         {/* Compact Create Crossword Lobby Card */}
                         <div style={{ background: '#121A36', borderRadius: 16, padding: 12, border: '1px solid rgba(54,229,255,0.38)', display: 'flex', flexDirection: 'column', gap: 8 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span className="font-display text-cyan" style={{ fontSize: '0.78rem' }}>CREATE CROSSWORD LOBBY</span>
-                            <span className="text-gold" style={{ fontSize: '0.64rem', fontWeight: 700 }}>70% Win • 50s Wait</span>
+                            <span className="font-display text-cyan" style={{ fontSize: '0.76rem' }}>CREATE LOBBY</span>
+                            <span className="text-gold" style={{ fontSize: '0.68rem', fontWeight: 800 }}>
+                              🏆 Win {Math.floor(lobbyFee * lobbyMaxPlayers * 0.7).toLocaleString()}C
+                            </span>
                           </div>
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
-                            {[3, 4, 6].map((mp) => (
-                              <button key={mp} type="button" className={lobbyMaxPlayers === mp ? 'btn-neon btn-magenta' : 'btn-ghost'} style={{ padding: '5px', fontSize: '0.66rem' }} onClick={() => setLobbyMaxPlayers(mp)}>
-                                {mp} Players
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5 }}>
+                            {[3, 4, 6, 10].map((mp) => (
+                              <button key={mp} type="button" className={lobbyMaxPlayers === mp ? 'btn-neon btn-magenta' : 'btn-ghost'} style={{ padding: '5px', fontSize: '0.64rem' }} onClick={() => setLobbyMaxPlayers(mp)}>
+                                {mp}P
                               </button>
                             ))}
                           </div>
@@ -1901,12 +1884,23 @@ export function KotlinPreviewPage() {
                             ))}
                           </div>
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5 }}>
-                            {[50, 100, 250, 500].map((f) => (
-                              <button key={f} type="button" className={lobbyFee === f ? 'btn-neon btn-gold' : 'btn-ghost'} style={{ padding: '5px', fontSize: '0.66rem' }} onClick={() => setLobbyFee(f)}>
-                                {f}C
+                            {[100, 500, 1000, 50000].map((f) => (
+                              <button key={f} type="button" className={lobbyFee === f ? 'btn-neon btn-gold' : 'btn-ghost'} style={{ padding: '5px 3px', fontSize: '0.62rem' }} onClick={() => setLobbyFee(f)}>
+                                {f >= 1000 ? `${f / 1000}K` : `${f}C`}
                               </button>
                             ))}
                           </div>
+                          <input
+                            type="number"
+                            min={0}
+                            max={500000}
+                            step={50}
+                            className="neon-input"
+                            style={{ padding: '6px 8px', fontSize: '0.72rem' }}
+                            placeholder="Custom Coins (up to 5,00,000)"
+                            value={lobbyFee}
+                            onChange={(e) => setLobbyFee(Math.min(500000, Math.max(0, Number(e.target.value) || 0)))}
+                          />
                           <button type="button" className="btn-neon btn-gold" style={{ padding: '9px', fontSize: '0.76rem' }} disabled={!!lobbyActionMsg} onClick={createAndroidLobby}>
                             {lobbyActionMsg ? <><span className="neon-spinner" /> {lobbyActionMsg}</> : `+ CREATE LOBBY (${lobbyFee}C)`}
                           </button>
@@ -1982,7 +1976,7 @@ export function KotlinPreviewPage() {
                                           {r.roomCode} • {r.name || 'Live Lobby'}
                                         </div>
                                         <div className="text-muted" style={{ fontSize: '0.64rem' }}>
-                                          {r.playerCount ?? 0}/{r.maxPlayers ?? 6} • {r.entryFeeCoins}C • 70% Win
+                                          {r.playerCount ?? 0}/{r.maxPlayers ?? 6} • {(r.entryFeeCoins || 0).toLocaleString()}C • 🏆 Win {Math.floor((r.entryFeeCoins || 0) * (r.maxPlayers || 3) * 0.7).toLocaleString()}C
                                         </div>
                                       </div>
                                       <div style={{ display: 'flex', gap: 4 }} onClick={(e) => e.stopPropagation()}>

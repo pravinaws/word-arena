@@ -339,7 +339,7 @@ export class CrosswordGateway implements OnModuleInit {
       gemsDelta: winnerGems,
       xpDelta: winnerXp,
       referenceId: room.puzzleId,
-      description: `Won Crossword Lobby ${room.roomCode} (70% Pot: ${winnerCoins} Coins)`,
+      description: `Won Crossword Lobby ${room.roomCode} (+${winnerCoins.toLocaleString()} Coins)`,
     });
 
     // Persist finished Crossword Lobby to Match History & update player Win/Match stats
@@ -443,10 +443,11 @@ export class CrosswordGateway implements OnModuleInit {
 
     const difficulty: 'soft' | 'easy' | 'hard' =
       body?.difficulty === 'soft' || body?.difficulty === 'hard' ? body.difficulty : 'easy';
-    const defaultLevel = difficulty === 'soft' ? 1 : difficulty === 'hard' ? 20 : 5;
+    // Harder challenge boards for HARD difficulty (level 250 = long intersecting words)
+    const defaultLevel = difficulty === 'soft' ? 2 : difficulty === 'hard' ? 250 : 12;
     const levelNumber = Math.max(1, Math.min(1000, Number(body?.levelNumber || defaultLevel)));
     const maxPlayers = Math.min(10, Math.max(3, Number(body?.maxPlayers || 3)));
-    const entryFeeCoins = Math.max(0, Math.floor(Number(body?.entryFeeCoins ?? 100)));
+    const entryFeeCoins = Math.min(500000, Math.max(0, Math.floor(Number(body?.entryFeeCoins ?? 100))));
     const roomCode = genRoomCode();
     const puzzleId = randomUUID();
 

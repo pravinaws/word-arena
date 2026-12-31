@@ -109,7 +109,7 @@ export function MultiplayerRoom() {
       } else if (p.winner) {
         setWinnerPopup({
           winnerName: p.winner.displayName || p.winner.username,
-          subtitle: p.reason || `Completed Crossword in ${p.completionSec}s • 70% Pot Winner!`,
+          subtitle: p.reason || `Completed Crossword in ${p.completionSec}s!`,
           coinsAwarded: p.coinsAwarded ?? 0,
           gemsAwarded: p.gemsAwarded ?? 5,
           xpAwarded: p.xpAwarded ?? 150,
@@ -269,8 +269,9 @@ export function MultiplayerRoom() {
   };
 
   const shareOnWhatsApp = (code: string, fee: number, pot: number) => {
+    const winPrize = Math.floor((pot || fee * maxPlayers) * 0.7);
     const text = encodeURIComponent(
-      `🎮 Join my Word Rush Arena Crossword Lobby!\n🔑 Code: ${code}\n🪙 Entry: ${fee}C | Pot: ${pot}C (70% to Winner)\n👉 ${window.location.origin}/?room=${code}`,
+      `🎮 Join my Word Rush Arena Crossword Lobby!\n🔑 Code: ${code}\n🪙 Entry: ${fee.toLocaleString()}C | 🏆 Winning Prize: ${winPrize.toLocaleString()} Coins\n👉 ${window.location.origin}/?room=${code}`,
     );
     window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
   };
@@ -298,8 +299,8 @@ export function MultiplayerRoom() {
               <h3 className="font-display text-cyan" style={{ fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: 7 }}>
                 <Plus size={18} /> CREATE CROSSWORD LOBBY
               </h3>
-              <span className="badge-pill" style={{ background: 'rgba(255,202,87,0.16)', color: 'var(--neon-gold)', fontSize: '0.68rem' }}>
-                70% WIN • 50s WAIT
+              <span className="badge-pill" style={{ background: 'rgba(255,202,87,0.18)', color: 'var(--neon-gold)', fontSize: '0.72rem' }}>
+                🏆 WIN {Math.floor(entryFeeCoins * maxPlayers * 0.7).toLocaleString()} C
               </span>
             </div>
 
@@ -326,14 +327,30 @@ export function MultiplayerRoom() {
             </div>
 
             <div>
-              <div className="text-muted" style={{ fontSize: '0.72rem', fontWeight: 700, marginBottom: 6 }}>3. ENTRY FEE (COINS)</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
-                {[50, 100, 250, 500, 1000, 0].map((fee) => (
-                  <button key={fee} className={entryFeeCoins === fee ? 'btn-neon btn-gold' : 'btn-ghost'} style={{ padding: '7px 4px', fontSize: '0.74rem' }} onClick={() => setEntryFeeCoins(fee)}>
-                    {fee === 0 ? 'Free (1⚡)' : `${fee} C`}
+              <div className="text-muted" style={{ fontSize: '0.72rem', fontWeight: 700, marginBottom: 6 }}>3. ENTRY FEE (UP TO 5,00,000 COINS)</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 8 }}>
+                {[100, 500, 1000, 10000, 50000, 500000].map((fee) => (
+                  <button key={fee} className={entryFeeCoins === fee ? 'btn-neon btn-gold' : 'btn-ghost'} style={{ padding: '7px 4px', fontSize: '0.72rem' }} onClick={() => setEntryFeeCoins(fee)}>
+                    {fee.toLocaleString()} C
                   </button>
                 ))}
               </div>
+              <input
+                type="number"
+                min={0}
+                max={500000}
+                step={50}
+                className="neon-input"
+                style={{ padding: '8px 12px', fontSize: '0.84rem' }}
+                placeholder="Custom Entry Coins (max 5,00,000)"
+                value={entryFeeCoins}
+                onChange={(e) => setEntryFeeCoins(Math.min(500000, Math.max(0, Number(e.target.value) || 0)))}
+              />
+            </div>
+
+            <div style={{ padding: '9px 12px', borderRadius: 10, background: 'rgba(9,11,26,0.8)', border: '1px solid rgba(255,202,87,0.35)', display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
+              <span className="text-muted">{entryFeeCoins.toLocaleString()}C × {maxPlayers} Players</span>
+              <strong className="text-gold">🏆 Winning Prize: {Math.floor(entryFeeCoins * maxPlayers * 0.7).toLocaleString()} Coins</strong>
             </div>
 
             <button className="btn-neon btn-gold" style={{ width: '100%', padding: '12px' }} disabled={!!lobbyActionBusy} onClick={createLobby}>
@@ -402,7 +419,7 @@ export function MultiplayerRoom() {
                       {r.roomCode} • {r.name}
                     </div>
                     <div className="text-muted" style={{ fontSize: '0.76rem', marginTop: 2 }}>
-                      Players: <strong>{r.playerCount}/{r.maxPlayers}</strong> • Entry: <strong className="text-gold">{r.entryFeeCoins}C</strong> • 70% Win: <strong className="text-green">~{r.estimatedWinnerPayout}C</strong>
+                      Players: <strong>{r.playerCount}/{r.maxPlayers}</strong> • Entry: <strong className="text-gold">{(r.entryFeeCoins || 0).toLocaleString()}C</strong> • 🏆 Win: <strong className="text-green">{Math.floor((r.entryFeeCoins || 0) * (r.maxPlayers || 3) * 0.7).toLocaleString()}C</strong>
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 6 }} onClick={(e) => e.stopPropagation()}>
@@ -463,7 +480,7 @@ export function MultiplayerRoom() {
         </div>
 
         <div className="font-display text-gold" style={{ fontSize: '0.92rem' }}>
-          🏆 POT {room.prizePoolCoins || 0}C • 70% WIN ({Math.round((room.prizePoolCoins || 0) * 0.7)}C)
+          🏆 WINNING PRIZE: {Math.floor((room.prizePoolCoins || (room.entryFeeCoins || 0) * (room.maxPlayers || 3)) * 0.7).toLocaleString()} COINS
         </div>
 
         <button className="btn-ghost" style={{ borderColor: '#25D366', color: '#25D366', padding: '6px 12px', fontSize: '0.8rem' }} onClick={() => shareOnWhatsApp(room.roomCode, room.entryFeeCoins, room.prizePoolCoins)}>
@@ -541,31 +558,6 @@ export function MultiplayerRoom() {
               <span className="font-display" style={{ color: timeLeft <= 15 ? 'var(--neon-red)' : 'var(--neon-cyan)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                 <Clock size={15} /> {timeLeft}s
               </span>
-              <button
-                className="btn-ghost"
-                style={{ padding: '5px 10px', fontSize: '0.76rem', color: 'var(--neon-gold)', borderColor: 'rgba(255,202,87,0.45)' }}
-                disabled={hintBusy}
-                onClick={async () => {
-                  setHintBusy(true);
-                  try {
-                    const h = await apiRequest(`/crossword/${board.puzzleId}/hint`, {
-                      method: 'POST',
-                      body: JSON.stringify({ type: 'reveal_letter', wordId: selWordId || undefined, filledCells: entries }),
-                    });
-                    soundEngine.coinUse();
-                    const next = { ...entries, [`${h.row},${h.col}`]: h.letter };
-                    setEntries(next);
-                    getArenaSocket().emit('cw:progress', { roomCode: room.roomCode, cells: next });
-                    refreshUser();
-                  } catch (err: any) {
-                    setStatusMsg(err.message || 'Need 10 Coins for hint');
-                  } finally {
-                    setHintBusy(false);
-                  }
-                }}
-              >
-                {hintBusy ? <span className="neon-spinner" /> : <Lightbulb size={13} />} -10C
-              </button>
             </div>
           </div>
 
