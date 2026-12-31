@@ -153,15 +153,14 @@ export function PictureCrosswordPage() {
       if (payload.draw) {
         soundEngine.loss();
       } else if (payload.winner) {
-        if (payload.winner.userId !== user?.id) {
-          soundEngine.loss();
-        }
         setWinnerPopup({
           winnerName: payload.winner.displayName || payload.winner.username,
           subtitle: `Completed Picture Crossword in ${payload.completionSec}s!`,
           coinsAwarded: payload.coinsAwarded,
           gemsAwarded: payload.gemsAwarded,
           xpAwarded: payload.xpAwarded,
+          isLoser: payload.winner.userId !== user?.id,
+          completedWords: payload.completedWords || [],
         });
       }
       refreshUser();

@@ -446,13 +446,14 @@ export function KotlinPreviewPage() {
         soundEngine.loss();
         setStatus('⏱️ Time Up — Match Draw!');
       } else if (p.winner) {
-        if (p.winner.userId !== user.id) soundEngine.loss();
         setWinnerPopup({
           winnerName: p.winner.displayName || p.winner.username,
           subtitle: p.reason || `Won Lobby ${p.roomCode} (70% Pot Winner)`,
           coinsAwarded: p.coinsAwarded ?? 0,
           gemsAwarded: p.gemsAwarded ?? 5,
           xpAwarded: p.xpAwarded ?? 150,
+          isLoser: p.winner.userId !== user.id,
+          completedWords: p.completedWords || [],
         });
         setStatus(`🏆 ${p.winner.displayName || p.winner.username} won +${p.coinsAwarded} Coins!`);
       }

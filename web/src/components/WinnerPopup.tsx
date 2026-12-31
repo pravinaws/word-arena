@@ -2,6 +2,13 @@ import React, { useEffect } from 'react';
 import { Coins, Gem, Sparkles, Trophy } from 'lucide-react';
 import { soundEngine } from '../lib/sound';
 
+export interface SolvedCrosswordWord {
+  id: string;
+  word: string;
+  pictureIcon: string;
+  direction: 'H' | 'V';
+}
+
 export interface WinnerPopupData {
   winnerName: string;
   subtitle: string;
@@ -10,6 +17,8 @@ export interface WinnerPopupData {
   xpAwarded?: number;
   gloryMilestone?: boolean;
   trophyNumber?: number | null;
+  isLoser?: boolean;
+  completedWords?: SolvedCrosswordWord[];
 }
 
 const BLAST_PARTICLES = Array.from({ length: 24 }).map((_, i) => {
@@ -34,7 +43,10 @@ export function WinnerPopup({
   onClose: () => void;
 }) {
   useEffect(() => {
-    if (data) {
+    if (!data) return;
+    if (data.isLoser) {
+      soundEngine.loss();
+    } else {
       soundEngine.blast();
       soundEngine.victory();
       setTimeout(() => soundEngine.coinEarn(), 420);
@@ -58,8 +70,8 @@ export function WinnerPopup({
         position: 'fixed',
         inset: 0,
         zIndex: 1000,
-        background: 'radial-gradient(circle at center, rgba(119,59,255,0.32), rgba(4, 7, 18, 0.88))',
-        backdropFilter: 'blur(10px)',
+        background: 'rgba(2, 4, 12, 0.92)',
+        backdropFilter: 'blur(12px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -67,63 +79,68 @@ export function WinnerPopup({
       }}
       onClick={onClose}
     >
-      {/* Radial Shockwave Blast Ring */}
-      <div className="blast-shockwave" />
+      {/* Radial Shockwave Blast Ring (for winner celebration) */}
+      {!data.isLoser && <div className="blast-shockwave" />}
 
       {/* 24 Exploding Neon Confetti & Coin Blast Particles */}
-      <div style={{ position: 'fixed', left: '50%', top: '50%', pointerEvents: 'none', zIndex: 1001 }}>
-        {BLAST_PARTICLES.map((p, idx) => (
-          <span
-            key={idx}
-            className="blast-particle"
-            style={
-              {
-                '--tx': `${p.tx}px`,
-                '--ty': `${p.ty}px`,
-                color: p.color,
-                animationDelay: p.delay,
-              } as React.CSSProperties
-            }
-          >
-            {p.icon}
-          </span>
-        ))}
-      </div>
+      {!data.isLoser && (
+        <div style={{ position: 'fixed', left: '50%', top: '50%', pointerEvents: 'none', zIndex: 1001 }}>
+          {BLAST_PARTICLES.map((p, idx) => (
+            <span
+              key={idx}
+              className="blast-particle"
+              style={
+                {
+                  '--tx': `${p.tx}px`,
+                  '--ty': `${p.ty}px`,
+                  color: p.color,
+                  animationDelay: p.delay,
+                } as React.CSSProperties
+              }
+            >
+              {p.icon}
+            </span>
+          ))}
+        </div>
+      )}
 
       <div
         className="neon-card pulse-glow winner-popup-card"
         style={{
           position: 'relative',
-          maxWidth: 440,
+          maxWidth: 450,
           width: '100%',
-          padding: '32px 26px',
+          padding: '28px 24px',
           textAlign: 'center',
           overflow: 'hidden',
-          border: '2px solid var(--neon-gold)',
-          background: 'linear-gradient(165deg, rgba(38, 28, 86, 0.96), rgba(11, 16, 40, 0.98))',
-          boxShadow: '0 0 60px rgba(255, 202, 87, 0.35), 0 24px 64px rgba(0, 0, 0, 0.78)',
+          border: data.isLoser ? '2px solid rgba(54, 229, 255, 0.65)' : '2px solid var(--neon-gold)',
+          background: 'linear-gradient(165deg, #070A16, #0C1022 65%, #05070F)',
+          boxShadow: data.isLoser
+            ? '0 0 46px rgba(54, 229, 255, 0.25), 0 24px 64px rgba(0, 0, 0, 0.92)'
+            : '0 0 60px rgba(255, 202, 87, 0.35), 0 24px 64px rgba(0, 0, 0, 0.92)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Animated Floating Winning Coins */}
-        {floatingCoins.map((c, idx) => (
-          <div
-            key={idx}
-            className="coin-float"
-            style={{
-              left: c.left,
-              bottom: 30,
-              animationDelay: c.delay,
-              color: idx % 2 === 0 ? 'var(--neon-gold)' : 'var(--neon-cyan)',
-              fontSize: '1.35rem',
-            }}
-          >
-            {idx % 2 === 0 ? '🪙' : '💎'}
-          </div>
-        ))}
+        {!data.isLoser &&
+          floatingCoins.map((c, idx) => (
+            <div
+              key={idx}
+              className="coin-float"
+              style={{
+                left: c.left,
+                bottom: 30,
+                animationDelay: c.delay,
+                color: idx % 2 === 0 ? 'var(--neon-gold)' : 'var(--neon-cyan)',
+                fontSize: '1.35rem',
+              }}
+            >
+              {idx % 2 === 0 ? '🪙' : '💎'}
+            </div>
+          ))}
 
-        <div style={{ marginBottom: 10, filter: 'drop-shadow(0 0 18px rgba(255,202,87,0.75))' }}>
-          <Trophy size={58} className="text-gold" />
+        <div style={{ marginBottom: 8, filter: 'drop-shadow(0 0 18px rgba(255,202,87,0.75))' }}>
+          <Trophy size={54} className="text-gold" />
         </div>
 
         {data.trophyNumber && (
@@ -133,7 +150,7 @@ export function WinnerPopup({
               background: 'rgba(255,209,102,0.22)',
               color: 'var(--neon-gold)',
               border: '1px solid var(--neon-gold)',
-              marginBottom: 10,
+              marginBottom: 8,
             }}
           >
             🏆 TROPHY #{data.trophyNumber} UNLOCKED!
@@ -147,66 +164,110 @@ export function WinnerPopup({
               background: 'rgba(255,46,151,0.22)',
               color: '#ff96cd',
               border: '1px solid var(--neon-magenta)',
-              marginBottom: 10,
+              marginBottom: 8,
             }}
           >
             <Sparkles size={12} /> 10th STEP GLORY MILESTONE (+2 BONUS GEMS)
           </div>
         )}
 
-        <div className="text-cyan font-display" style={{ fontSize: '0.82rem', letterSpacing: '0.16em' }}>
-          💥 VICTORY BLAST 💥
+        <div
+          className="font-display"
+          style={{
+            fontSize: '0.78rem',
+            letterSpacing: '0.16em',
+            color: data.isLoser ? 'var(--neon-red)' : 'var(--neon-cyan)',
+          }}
+        >
+          {data.isLoser ? 'GAME OVER • MATCH FINISHED' : '💥 VICTORY BLAST 💥'}
         </div>
-        <h2 className="font-display text-gold" style={{ fontSize: '1.75rem', margin: '6px 0 8px' }}>
-          {data.winnerName} WINS!
+        <h2 className="font-display text-gold" style={{ fontSize: '1.6rem', margin: '6px 0 6px' }}>
+          {data.isLoser ? `WINNER: ${data.winnerName}` : `${data.winnerName} WINS!`}
         </h2>
-        <p className="text-muted" style={{ fontSize: '0.88rem', marginBottom: 20 }}>
+        <p className="text-muted" style={{ fontSize: '0.84rem', marginBottom: 16 }}>
           {data.subtitle}
         </p>
 
+        {/* Winning Coins & Gems */}
         <div
           style={{
             display: 'flex',
             justifyContent: 'center',
-            gap: 12,
+            gap: 10,
             flexWrap: 'wrap',
-            marginBottom: 24,
+            marginBottom: 16,
           }}
         >
           <div
             style={{
-              padding: '12px 16px',
+              padding: '10px 14px',
               borderRadius: 14,
-              background: 'rgba(255,209,102,0.16)',
-              border: '1.5px solid rgba(255,209,102,0.65)',
+              background: 'rgba(255,209,102,0.14)',
+              border: '1.5px solid rgba(255,209,102,0.6)',
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
+              gap: 7,
             }}
           >
-            <Coins size={20} className="text-gold" />
-            <span className="font-display text-gold" style={{ fontSize: '1.12rem' }}>
+            <Coins size={18} className="text-gold" />
+            <span className="font-display text-gold" style={{ fontSize: '1.02rem' }}>
               +{data.coinsAwarded} Coins
             </span>
           </div>
 
+          {data.gemsAwarded > 0 && (
+            <div
+              style={{
+                padding: '10px 14px',
+                borderRadius: 14,
+                background: 'rgba(0,245,255,0.14)',
+                border: '1.5px solid rgba(0,245,255,0.6)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 7,
+              }}
+            >
+              <Gem size={18} className="text-cyan" />
+              <span className="font-display text-cyan" style={{ fontSize: '1.02rem' }}>
+                +{data.gemsAwarded} {data.gemsAwarded === 1 ? 'Gem' : 'Gems'}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Correctly Solved Crossword Words Shown to All Players */}
+        {data.completedWords && data.completedWords.length > 0 && (
           <div
             style={{
-              padding: '12px 16px',
+              background: 'rgba(255,255,255,0.04)',
+              border: '1px solid rgba(41,230,140,0.35)',
               borderRadius: 14,
-              background: 'rgba(0,245,255,0.16)',
-              border: '1.5px solid rgba(0,245,255,0.65)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
+              padding: '10px 12px',
+              marginBottom: 18,
             }}
           >
-            <Gem size={20} className="text-cyan" />
-            <span className="font-display text-cyan" style={{ fontSize: '1.12rem' }}>
-              +{data.gemsAwarded} {data.gemsAwarded === 1 ? 'Gem' : 'Gems'}
-            </span>
+            <div className="font-display text-green" style={{ fontSize: '0.68rem', marginBottom: 8, letterSpacing: '0.08em' }}>
+              ✓ SOLVED CROSSWORD WORDS
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
+              {data.completedWords.map((cw) => (
+                <span
+                  key={cw.id}
+                  className="badge-pill"
+                  style={{
+                    background: 'rgba(41,230,140,0.16)',
+                    color: '#29E68C',
+                    border: '1px solid rgba(41,230,140,0.4)',
+                    fontSize: '0.76rem',
+                    padding: '4px 10px',
+                  }}
+                >
+                  {cw.pictureIcon} {cw.word} ({cw.direction === 'H' ? '→' : '↓'})
+                </span>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         <button className="btn-neon btn-gold" style={{ width: '100%' }} onClick={onClose}>
           Continue Playing →
