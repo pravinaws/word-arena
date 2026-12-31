@@ -11,7 +11,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Server, Socket } from 'socket.io';
 import { randomUUID } from 'crypto';
-import { PlayerProfile, User } from '../database/entities';
+import { Game, Match, MatchPlayer, PlayerProfile, User } from '../database/entities';
 import { MATCH_OWNER_MARGIN_RATE, WalletService } from '../wallet/wallet.service';
 import { CrosswordService } from './crossword.service';
 import {
@@ -71,6 +71,9 @@ export class CrosswordGateway implements OnModuleInit {
     private readonly walletService: WalletService,
     @InjectRepository(User) private readonly usersRepo: Repository<User>,
     @InjectRepository(PlayerProfile) private readonly profilesRepo: Repository<PlayerProfile>,
+    @InjectRepository(Match) private readonly matchesRepo: Repository<Match>,
+    @InjectRepository(MatchPlayer) private readonly matchPlayersRepo: Repository<MatchPlayer>,
+    @InjectRepository(Game) private readonly gamesRepo: Repository<Game>,
   ) {}
 
   onModuleInit() {
@@ -338,6 +341,61 @@ export class CrosswordGateway implements OnModuleInit {
       referenceId: room.puzzleId,
       description: `Won Crossword Lobby ${room.roomCode} (70% Pot: ${winnerCoins} Coins)`,
     });
+
+    // Persist finished Crossword Lobby to Match History & update player Win/Match stats
+    try {
+      const game = await this.gamesRepo.findOne({ where: {} });
+      const matchId = room.puzzleId;
+      const existingMatch = await this.matchesRepo.findOne({ where: { id: matchId } });
+      if (!existingMatch && game) {
+        const matchEntity = this.matchesRepo.create({
+          id: matchId,
+          roomCode: `${room.roomCode}-${Date.now().toString().slice(-3)}`.slice(0, 12),
+          gameId: game.id,
+          hostUserId: room.hostUserId || winner.userId,
+          matchMode: 'multiplayer',
+          difficulty: room.difficulty,
+          entryFeeCoins: room.entryFeeCoins,
+          prizePoolCoins: totalPot,
+          ownerMarginCoins,
+          maxPlayers: room.maxPlayers,
+          totalRounds: room.board.words.length,
+          status: 'finished',
+          startedAt: room.startedAtMs ? new Date(room.startedAtMs) : new Date(),
+          finishedAt: new Date(),
+        });
+        await this.matchesRepo.save(matchEntity);
+
+        let place = 2;
+        for (const p of room.players.values()) {
+          const isW = p.userId === winner.userId;
+          await this.matchPlayersRepo.save(
+            this.matchPlayersRepo.create({
+              id: randomUUID(),
+              matchId,
+              userId: p.userId,
+              score: p.progressPct * 10,
+              correctAnswers: p.correctWordsCount,
+              placement: isW ? 1 : place++,
+              coinsAwarded: isW ? winnerCoins : 0,
+              xpAwarded: isW ? winnerXp : 25,
+              connectionStatus: p.left ? 'left' : 'connected',
+            }),
+          );
+          const prof = await this.profilesRepo.findOne({ where: { userId: p.userId } });
+          if (prof) {
+            prof.totalMatches += 1;
+            if (isW) {
+              prof.totalWins += 1;
+              prof.bestStreak = Math.max(prof.bestStreak, 1);
+            }
+            await this.profilesRepo.save(prof);
+          }
+        }
+      }
+    } catch (err: any) {
+      this.logger.warn(`Could not persist crossword match history for ${room.roomCode}: ${err?.message}`);
+    }
 
     this.server.to(room.roomCode).emit('cw:finished', {
       roomCode: room.roomCode,

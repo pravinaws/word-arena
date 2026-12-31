@@ -89,6 +89,9 @@ export class PlayerProfile {
   @Column('int', { default: 0 })
   xp: number;
 
+  @Column('varchar', { name: 'state_name', length: 64, default: 'Maharashtra' })
+  stateName: string;
+
   @Column('int', { name: 'total_matches', default: 0 })
   totalMatches: number;
 

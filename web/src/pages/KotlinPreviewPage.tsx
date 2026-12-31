@@ -136,6 +136,9 @@ export function KotlinPreviewPage() {
   const [stageSelected, setStageSelected] = useState<number[]>([]);
   const [recentWinners, setRecentWinners] = useState<any[]>([]);
   const [leaderboardEntries, setLeaderboardEntries] = useState<any[]>([]);
+  const [myHistory, setMyHistory] = useState<any>(null);
+  const [rankSubTab, setRankSubTab] = useState<'india' | 'state' | 'history'>('india');
+  const [rankState, setRankState] = useState('Maharashtra');
   const [networkRooms, setNetworkRooms] = useState<any>(null);
 
   // Android Picture Crossword state
@@ -243,7 +246,7 @@ export function KotlinPreviewPage() {
 
   const loadAuthenticatedData = async () => {
     try {
-      const [d, w, t, serverNotifs, sm, sp, rw, nr, lb, ol] = await Promise.all([
+      const [d, w, t, serverNotifs, sm, sp, rw, nr, lb, ol, mh] = await Promise.all([
         apiRequest('/puzzles/daily'),
         apiRequest('/wallet'),
         apiRequest('/wallet/transactions'),
@@ -252,8 +255,9 @@ export function KotlinPreviewPage() {
         apiRequest('/stages/current'),
         apiRequest('/leaderboard/recent-winners'),
         apiRequest('/referrals/rooms'),
-        apiRequest('/leaderboard/daily'),
+        apiRequest('/leaderboard/rankings?scope=india'),
         apiRequest('/crossword/lobbies'),
+        apiRequest('/leaderboard/my-history'),
       ]);
       setDaily(d);
       setWallet(w);
@@ -264,6 +268,8 @@ export function KotlinPreviewPage() {
       setNetworkRooms(nr);
       setLeaderboardEntries(lb?.entries || []);
       setOpenLobbies(ol || []);
+      setMyHistory(mh);
+      if (mh?.summary?.stateName) setRankState(mh.summary.stateName);
       if (!cwBoard) {
         loadAndroidCrossword(1);
       }
@@ -2459,40 +2465,145 @@ export function KotlinPreviewPage() {
                   </>
                 )}
 
-                {/* TAB 2B: RANKS / LIVE LEADERBOARD INSIDE ANDROID */}
+                {/* TAB 2B: RANKS (INDIA, STATE LEVEL & MY LAST 10 MATCHES HISTORY) */}
                 {tab === 'ranks' && (
-                  <div style={{ background: '#121A36', borderRadius: 16, padding: 14, border: '1px solid rgba(255,202,87,0.4)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                      <span className="font-display text-gold" style={{ fontSize: '0.86rem' }}>
-                        🏆 DAILY ARENA RANKS
-                      </span>
-                      <button className="btn-ghost" style={{ padding: '4px 8px', fontSize: '0.68rem' }} onClick={() => setTab('home')}>
-                        ← Home
-                      </button>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                      {leaderboardEntries.slice(0, 10).map((e: any) => (
-                        <div
-                          key={e.userId}
-                          style={{
-                            padding: '8px 10px',
-                            borderRadius: 10,
-                            background: e.rank === 1 ? 'rgba(255,202,87,0.16)' : 'rgba(9,11,26,0.7)',
-                            border: e.rank === 1 ? '1px solid #FFCA57' : '1px solid rgba(255,255,255,0.08)',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            fontSize: '0.76rem',
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {/* Career Stats Strip */}
+                    {myHistory?.summary && (
+                      <div style={{ background: '#121A36', borderRadius: 14, padding: 11, border: '1px solid rgba(54,229,255,0.38)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                          <span className="font-display text-cyan" style={{ fontSize: '0.72rem' }}>MY CAREER STATS</span>
+                          <select
+                            value={rankState}
+                            onChange={async (e) => {
+                              const st = e.target.value;
+                              setRankState(st);
+                              await apiRequest('/leaderboard/my-state', { method: 'PATCH', body: JSON.stringify({ stateName: st }) }).catch(() => {});
+                              apiRequest('/leaderboard/my-history').then(setMyHistory).catch(() => {});
+                              if (rankSubTab === 'state') {
+                                apiRequest(`/leaderboard/rankings?scope=state&state=${encodeURIComponent(st)}`).then((r) => setLeaderboardEntries(r?.entries || [])).catch(() => {});
+                              }
+                            }}
+                            style={{ background: '#090B1A', color: '#36E5FF', border: '1px solid rgba(54,229,255,0.4)', borderRadius: 7, padding: '2px 6px', fontSize: '0.64rem' }}
+                          >
+                            {(myHistory.indianStates || ['Maharashtra', 'Karnataka', 'Delhi', 'Gujarat', 'Tamil Nadu']).map((st: string) => (
+                              <option key={st} value={st}>{st}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5, textAlign: 'center' }}>
+                          <div style={{ padding: 6, borderRadius: 9, background: 'rgba(9,11,26,0.75)' }}>
+                            <div style={{ fontSize: '0.54rem', color: '#98A7CD' }}>🇮🇳 INDIA</div>
+                            <div className="font-display text-gold" style={{ fontSize: '0.78rem' }}>#{myHistory.summary.indiaRank}</div>
+                          </div>
+                          <div style={{ padding: 6, borderRadius: 9, background: 'rgba(9,11,26,0.75)' }}>
+                            <div style={{ fontSize: '0.54rem', color: '#98A7CD' }}>📍 STATE</div>
+                            <div className="font-display text-cyan" style={{ fontSize: '0.78rem' }}>#{myHistory.summary.stateRank}</div>
+                          </div>
+                          <div style={{ padding: 6, borderRadius: 9, background: 'rgba(9,11,26,0.75)' }}>
+                            <div style={{ fontSize: '0.54rem', color: '#98A7CD' }}>W / L</div>
+                            <div className="font-display" style={{ fontSize: '0.74rem' }}>
+                              <span className="text-green">{myHistory.summary.totalWins}</span>/<span className="text-red">{myHistory.summary.totalLosses}</span>
+                            </div>
+                          </div>
+                          <div style={{ padding: 6, borderRadius: 9, background: 'rgba(9,11,26,0.75)' }}>
+                            <div style={{ fontSize: '0.54rem', color: '#98A7CD' }}>EARNED</div>
+                            <div className="font-display text-gold" style={{ fontSize: '0.74rem' }}>{myHistory.summary.totalCoinsEarned}C</div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Sub-tabs: India | State | Last 10 Matches */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 5 }}>
+                      {[
+                        { id: 'india' as const, label: '🇮🇳 India' },
+                        { id: 'state' as const, label: '📍 State' },
+                        { id: 'history' as const, label: '📜 Last 10' },
+                      ].map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          className={rankSubTab === t.id ? 'btn-neon btn-gold' : 'btn-ghost'}
+                          style={{ padding: '6px 4px', fontSize: '0.68rem' }}
+                          onClick={() => {
+                            soundEngine.click();
+                            setRankSubTab(t.id);
+                            if (t.id === 'india') {
+                              apiRequest('/leaderboard/rankings?scope=india').then((r) => setLeaderboardEntries(r?.entries || [])).catch(() => {});
+                            } else if (t.id === 'state') {
+                              apiRequest(`/leaderboard/rankings?scope=state&state=${encodeURIComponent(rankState)}`).then((r) => setLeaderboardEntries(r?.entries || [])).catch(() => {});
+                            } else {
+                              apiRequest('/leaderboard/my-history').then(setMyHistory).catch(() => {});
+                            }
                           }}
                         >
-                          <span>
-                            <strong className="text-cyan">#{e.rank}</strong> {e.displayName}{' '}
-                            <span className="text-muted">(LVL {e.level})</span>
-                          </span>
-                          <strong className="text-gold">{e.xp} XP</strong>
-                        </div>
+                          {t.label}
+                        </button>
                       ))}
                     </div>
+
+                    {rankSubTab === 'history' ? (
+                      <div style={{ background: '#121A36', borderRadius: 14, padding: 11, border: '1px solid rgba(119,59,255,0.38)' }}>
+                        <div className="font-display text-cyan" style={{ fontSize: '0.74rem', marginBottom: 8 }}>
+                          📜 LAST 10 MATCHES / LOBBIES
+                        </div>
+                        {(myHistory?.lastMatches || []).length === 0 ? (
+                          <div className="text-muted" style={{ fontSize: '0.7rem', textAlign: 'center', padding: 12 }}>
+                            No completed lobbies yet. Play a Lobby match to see history!
+                          </div>
+                        ) : (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            {(myHistory?.lastMatches || []).map((m: any) => (
+                              <div key={m.matchId} style={{ padding: '7px 9px', borderRadius: 10, background: 'rgba(9,11,26,0.75)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.68rem' }}>
+                                <div>
+                                  <div>
+                                    <strong className="text-cyan">{m.roomCode}</strong>{' '}
+                                    <span style={{ color: m.result === 'WIN' ? '#29E68C' : '#FF5268', fontWeight: 800 }}>[{m.result}]</span>
+                                  </div>
+                                  <div className="text-muted" style={{ fontSize: '0.6rem' }}>Winner: {m.winnerName}</div>
+                                </div>
+                                <strong style={{ color: m.result === 'WIN' ? '#FFCA57' : '#FF5268' }}>
+                                  {m.result === 'WIN' ? `+${m.coinsWon}C` : `-${m.entryFeeCoins}C`}
+                                </strong>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div style={{ background: '#121A36', borderRadius: 14, padding: 11, border: '1px solid rgba(255,202,87,0.4)' }}>
+                        <div className="font-display text-gold" style={{ fontSize: '0.74rem', marginBottom: 8 }}>
+                          🏆 {rankSubTab === 'state' ? `${rankState.toUpperCase()} RANKS` : 'ALL INDIA TOP WINNERS'}
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          {leaderboardEntries.slice(0, 12).map((e: any) => (
+                            <div
+                              key={e.userId}
+                              style={{
+                                padding: '7px 9px',
+                                borderRadius: 10,
+                                background: e.rank === 1 ? 'rgba(255,202,87,0.16)' : 'rgba(9,11,26,0.7)',
+                                border: e.rank === 1 ? '1px solid #FFCA57' : '1px solid rgba(255,255,255,0.08)',
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                fontSize: '0.7rem',
+                              }}
+                            >
+                              <div>
+                                <strong className="text-cyan">#{e.rank}</strong> <strong>{e.displayName}</strong>{' '}
+                                <span className="text-muted" style={{ fontSize: '0.6rem' }}>({e.stateName})</span>
+                                <div style={{ fontSize: '0.6rem' }}>
+                                  <span className="text-green">{e.totalWins}W</span> / <span className="text-red">{e.totalLosses}L</span> • {e.winRatePct}%
+                                </div>
+                              </div>
+                              <strong className="text-gold">{e.totalCoinsEarned}C</strong>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
