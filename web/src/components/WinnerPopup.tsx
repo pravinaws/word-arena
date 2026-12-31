@@ -19,6 +19,7 @@ export interface WinnerPopupData {
   trophyNumber?: number | null;
   isLoser?: boolean;
   completedWords?: SolvedCrosswordWord[];
+  actionLabel?: string;
 }
 
 const BLAST_PARTICLES = Array.from({ length: 24 }).map((_, i) => {
@@ -270,7 +271,7 @@ export function WinnerPopup({
         )}
 
         <button className="btn-neon btn-gold" style={{ width: '100%' }} onClick={onClose}>
-          Continue Playing →
+          {data.actionLabel || 'Continue Playing →'}
         </button>
       </div>
     </div>

@@ -124,6 +124,7 @@ export function KotlinPreviewPage() {
   const [lobbySelCell, setLobbySelCell] = useState<{ row: number; col: number } | null>(null);
   const [lobbySelWordId, setLobbySelWordId] = useState<string | null>(null);
   const [lobbyCorrectWords, setLobbyCorrectWords] = useState<string[]>([]);
+  const [lobbyMatchOver, setLobbyMatchOver] = useState(false);
   const [lobbyMaxPlayers, setLobbyMaxPlayers] = useState<number>(3);
   const [lobbiesSyncing, setLobbiesSyncing] = useState(false);
   const [lobbyActionMsg, setLobbyActionMsg] = useState<string | null>(null);
@@ -432,6 +433,7 @@ export function KotlinPreviewPage() {
         setLobbyPlayers(p.room.players || []);
       }
       setLobbyBoard(p.board);
+      setLobbyMatchOver(false);
       setLobbyEntries({});
       setLobbyCorrectWords([]);
       if (p.board?.words?.[0]) {
@@ -442,6 +444,7 @@ export function KotlinPreviewPage() {
     };
     const onCwFinished = (p: any) => {
       setLobbyCountdown(null);
+      setLobbyMatchOver(true);
       if (p.completedSolution) setLobbyEntries(p.completedSolution);
       if (p.players) setLobbyPlayers(p.players);
       if (p.draw) {
@@ -456,6 +459,7 @@ export function KotlinPreviewPage() {
           xpAwarded: p.xpAwarded ?? 150,
           isLoser: p.winner.userId !== user.id,
           completedWords: p.completedWords || [],
+          actionLabel: 'Back to Lobby →',
         });
         setStatus(`🏆 ${p.winner.displayName || p.winner.username} won +${p.coinsAwarded} Coins!`);
       }
@@ -568,7 +572,7 @@ export function KotlinPreviewPage() {
   };
 
   const enterLobbyBoardLetter = (ch: string) => {
-    if (!lobbyBoard || !lobbySelCell || !activeLobby) return;
+    if (!lobbyBoard || !lobbySelCell || !activeLobby || lobbyMatchOver) return;
     soundEngine.click();
     const next = { ...lobbyEntries, [`${lobbySelCell.row},${lobbySelCell.col}`]: ch.toUpperCase() };
     setLobbyEntries(next);
@@ -651,7 +655,19 @@ export function KotlinPreviewPage() {
         alignItems: 'start',
       }}
     >
-      <WinnerPopup data={winnerPopup} onClose={() => setWinnerPopup(null)} />
+      <WinnerPopup
+        data={winnerPopup}
+        onClose={() => {
+          setWinnerPopup(null);
+          if (lobbyMatchOver) {
+            setActiveLobby(null);
+            setLobbyBoard(null);
+            setLobbyPlayers([]);
+            setLobbyMatchOver(false);
+            setTab('arena');
+          }
+        }}
+      />
       <NoPlayChanceModal
         open={noChanceOpen}
         onClose={() => setNoChanceOpen(false)}
@@ -1728,50 +1744,71 @@ export function KotlinPreviewPage() {
                               </div>
                             </div>
 
-                            {/* Letter Bank for Private Entry */}
-                            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 5, marginBottom: 8 }}>
-                              {(lobbyBoard.letterBank || []).map((ch: string, idx: number) => (
-                                <button
-                                  key={`${ch}-${idx}`}
-                                  type="button"
-                                  className="letter-tile"
-                                  style={{ width: 32, height: 34, fontSize: '0.82rem', borderRadius: 8 }}
-                                  onClick={() => enterLobbyBoardLetter(ch)}
-                                >
-                                  {ch}
-                                </button>
-                              ))}
+                            {/* Letter Bank (locked once match is finished) */}
+                            {lobbyMatchOver ? (
                               <button
                                 type="button"
-                                className="btn-ghost"
-                                style={{ padding: '4px 8px', fontSize: '0.7rem' }}
+                                className="btn-neon btn-gold"
+                                style={{ width: '100%', padding: '9px', fontSize: '0.76rem' }}
                                 onClick={() => {
-                                  if (!lobbySelCell) return;
-                                  const next = { ...lobbyEntries };
-                                  delete next[`${lobbySelCell.row},${lobbySelCell.col}`];
-                                  setLobbyEntries(next);
+                                  soundEngine.click();
+                                  setActiveLobby(null);
+                                  setLobbyBoard(null);
+                                  setLobbyPlayers([]);
+                                  setLobbyMatchOver(false);
+                                  setTab('arena');
+                                  apiRequest('/crossword/lobbies').then(setOpenLobbies).catch(() => {});
                                 }}
                               >
-                                ⌫
+                                Match Finished • Back to Lobby →
                               </button>
-                            </div>
+                            ) : (
+                              <>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 5, marginBottom: 8 }}>
+                                  {(lobbyBoard.letterBank || []).map((ch: string, idx: number) => (
+                                    <button
+                                      key={`${ch}-${idx}`}
+                                      type="button"
+                                      className="letter-tile"
+                                      style={{ width: 32, height: 34, fontSize: '0.82rem', borderRadius: 8 }}
+                                      onClick={() => enterLobbyBoardLetter(ch)}
+                                    >
+                                      {ch}
+                                    </button>
+                                  ))}
+                                  <button
+                                    type="button"
+                                    className="btn-ghost"
+                                    style={{ padding: '4px 8px', fontSize: '0.7rem' }}
+                                    onClick={() => {
+                                      if (!lobbySelCell) return;
+                                      const next = { ...lobbyEntries };
+                                      delete next[`${lobbySelCell.row},${lobbySelCell.col}`];
+                                      setLobbyEntries(next);
+                                    }}
+                                  >
+                                    ⌫
+                                  </button>
+                                </div>
 
-                            <button
-                              type="button"
-                              className="btn-neon btn-gold"
-                              style={{ width: '100%', padding: '8px', fontSize: '0.74rem' }}
-                              onClick={() => {
-                                getArenaSocket().emit('cw:submit', { roomCode: activeLobby.roomCode, cells: lobbyEntries }, (res: any) => {
-                                  if (res?.correctWords) setLobbyCorrectWords(res.correctWords);
-                                  if (res && !res.solved) {
-                                    soundEngine.wrong();
-                                    setStatus(`${res.correctWords?.length || 0}/${lobbyBoard.words.length} words matched — keep going!`);
-                                  }
-                                });
-                              }}
-                            >
-                              Verify &amp; Claim Win
-                            </button>
+                                <button
+                                  type="button"
+                                  className="btn-neon btn-gold"
+                                  style={{ width: '100%', padding: '8px', fontSize: '0.74rem' }}
+                                  onClick={() => {
+                                    getArenaSocket().emit('cw:submit', { roomCode: activeLobby.roomCode, cells: lobbyEntries }, (res: any) => {
+                                      if (res?.correctWords) setLobbyCorrectWords(res.correctWords);
+                                      if (res && !res.solved) {
+                                        soundEngine.wrong();
+                                        setStatus(`${res.correctWords?.length || 0}/${lobbyBoard.words.length} words matched — keep going!`);
+                                      }
+                                    });
+                                  }}
+                                >
+                                  Verify &amp; Claim Win
+                                </button>
+                              </>
+                            )}
                           </div>
                         ) : (
                           <>

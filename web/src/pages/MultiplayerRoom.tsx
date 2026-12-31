@@ -27,6 +27,7 @@ export function MultiplayerRoom() {
   const [lobbyActionBusy, setLobbyActionBusy] = useState<string | null>(null);
   const [verifyingBoard, setVerifyingBoard] = useState(false);
   const [hintBusy, setHintBusy] = useState(false);
+  const [matchOver, setMatchOver] = useState(false);
   const [roomSearch, setRoomSearch] = useState('');
   const [difficulty, setDifficulty] = useState<'soft' | 'easy' | 'hard'>('easy');
   const [maxPlayers, setMaxPlayers] = useState<number>(3);
@@ -87,6 +88,7 @@ export function MultiplayerRoom() {
         setPlayers(p.room.players || []);
       }
       setBoard(p.board);
+      setMatchOver(false);
       setEntries({});
       setCorrectWords([]);
       setTimeLeft(p.board?.timeLimitSec ?? 90);
@@ -98,6 +100,7 @@ export function MultiplayerRoom() {
     };
     const onFinished = (p: any) => {
       setCountdown(null);
+      setMatchOver(true);
       if (p.completedSolution) setEntries(p.completedSolution);
       if (p.players) setPlayers(p.players);
       if (p.draw) {
@@ -112,6 +115,7 @@ export function MultiplayerRoom() {
           xpAwarded: p.xpAwarded ?? 150,
           isLoser: p.winner.userId !== user?.id,
           completedWords: p.completedWords || [],
+          actionLabel: 'Back to Lobby →',
         });
       }
       refreshUser();
@@ -160,7 +164,7 @@ export function MultiplayerRoom() {
   }, [board?.puzzleId]);
 
   const enterLetter = (ch: string) => {
-    if (!board || !selCell || !room) return;
+    if (!board || !selCell || !room || matchOver) return;
     soundEngine.click();
     const next = { ...entries, [`${selCell.row},${selCell.col}`]: ch.toUpperCase() };
     setEntries(next);
@@ -181,9 +185,9 @@ export function MultiplayerRoom() {
     });
   };
 
-  // Physical keyboard support on live board
+  // Physical keyboard support on live board (disabled once match is over)
   useEffect(() => {
-    if (!board) return;
+    if (!board || matchOver) return;
     const onKey = (e: KeyboardEvent) => {
       if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
       if (/^[a-zA-Z]$/.test(e.key)) {
@@ -629,51 +633,70 @@ export function MultiplayerRoom() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 7, marginBottom: 14 }}>
-            {(board.letterBank || []).map((ch: string, idx: number) => (
+          {matchOver ? (
+            <div style={{ textAlign: 'center', marginTop: 8 }}>
               <button
-                key={`${ch}-${idx}`}
-                type="button"
-                className="letter-tile"
-                style={{ width: 42, height: 44, fontSize: '1rem' }}
-                onClick={() => enterLetter(ch)}
+                className="btn-neon btn-gold"
+                onClick={() => {
+                  soundEngine.click();
+                  setRoom(null);
+                  setBoard(null);
+                  setMatchOver(false);
+                  syncLobbies('');
+                }}
               >
-                {ch}
+                Match Finished • Back to Lobby →
               </button>
-            ))}
-            <button
-              type="button"
-              className="btn-ghost"
-              onClick={() => {
-                if (!selCell) return;
-                const next = { ...entries };
-                delete next[`${selCell.row},${selCell.col}`];
-                setEntries(next);
-              }}
-            >
-              ⌫
-            </button>
-          </div>
+            </div>
+          ) : (
+            <>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 7, marginBottom: 14 }}>
+                {(board.letterBank || []).map((ch: string, idx: number) => (
+                  <button
+                    key={`${ch}-${idx}`}
+                    type="button"
+                    className="letter-tile"
+                    style={{ width: 42, height: 44, fontSize: '1rem' }}
+                    onClick={() => enterLetter(ch)}
+                  >
+                    {ch}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => {
+                    if (!selCell) return;
+                    const next = { ...entries };
+                    delete next[`${selCell.row},${selCell.col}`];
+                    setEntries(next);
+                  }}
+                >
+                  ⌫
+                </button>
+              </div>
 
-          <div style={{ textAlign: 'center' }}>
-            <button
-              className="btn-neon btn-gold"
-              disabled={verifyingBoard}
-              onClick={() => {
-                setVerifyingBoard(true);
-                getArenaSocket().emit('cw:submit', { roomCode: room.roomCode, cells: entries }, (res: any) => {
-                  setVerifyingBoard(false);
-                  if (res?.correctWords) setCorrectWords(res.correctWords);
-                  if (res && !res.solved) {
-                    soundEngine.wrong();
-                    setStatusMsg(`${res.correctWords?.length || 0}/${board.words.length} words matched — keep going!`);
-                  }
-                });
-              }}
-            >
-              {verifyingBoard ? <><span className="neon-spinner" /> Verifying...</> : 'Verify & Claim Win'}
-            </button>
-          </div>
+              <div style={{ textAlign: 'center' }}>
+                <button
+                  className="btn-neon btn-gold"
+                  disabled={verifyingBoard}
+                  onClick={() => {
+                    setVerifyingBoard(true);
+                    getArenaSocket().emit('cw:submit', { roomCode: room.roomCode, cells: entries }, (res: any) => {
+                      setVerifyingBoard(false);
+                      if (res?.correctWords) setCorrectWords(res.correctWords);
+                      if (res && !res.solved) {
+                        soundEngine.wrong();
+                        setStatusMsg(`${res.correctWords?.length || 0}/${board.words.length} words matched — keep going!`);
+                      }
+                    });
+                  }}
+                >
+                  {verifyingBoard ? <><span className="neon-spinner" /> Verifying...</> : 'Verify & Claim Win'}
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
 
