@@ -118,6 +118,13 @@ export function KotlinPreviewPage() {
   const [lobbyPlayers, setLobbyPlayers] = useState<any[]>([]);
   const [lobbyReadyIds, setLobbyReadyIds] = useState<string[]>([]);
   const [lobbyWaitSec, setLobbyWaitSec] = useState<number | null>(null);
+  const [lobbyCountdown, setLobbyCountdown] = useState<number | null>(null);
+  const [lobbyBoard, setLobbyBoard] = useState<any>(null);
+  const [lobbyEntries, setLobbyEntries] = useState<Record<string, string>>({});
+  const [lobbySelCell, setLobbySelCell] = useState<{ row: number; col: number } | null>(null);
+  const [lobbySelWordId, setLobbySelWordId] = useState<string | null>(null);
+  const [lobbyCorrectWords, setLobbyCorrectWords] = useState<string[]>([]);
+  const [lobbyMaxPlayers, setLobbyMaxPlayers] = useState<number>(3);
   const [status, setStatus] = useState('Connected • Live');
 
   // Home live widgets inside Android frame
@@ -243,7 +250,7 @@ export function KotlinPreviewPage() {
         apiRequest('/leaderboard/recent-winners'),
         apiRequest('/referrals/rooms'),
         apiRequest('/leaderboard/daily'),
-        apiRequest('/matches'),
+        apiRequest('/crossword/lobbies'),
       ]);
       setDaily(d);
       setWallet(w);
@@ -399,65 +406,82 @@ export function KotlinPreviewPage() {
     }
   };
 
-  // Socket.IO live sync for Android Lobby (30s timer, auto-refund, ready state, players)
+  // Socket.IO live sync for Android Synchronized Crossword Lobby (50s wait, auto-start, private board, live progress, winner blast)
   useEffect(() => {
     if (!user) return;
     const socket = getArenaSocket();
-    const onUpdated = (p: any) => {
-      if (p.match) setActiveLobby(p.match);
-      if (p.players) setLobbyPlayers(p.players);
-      if (p.readyUserIds) setLobbyReadyIds(p.readyUserIds);
-      if (typeof p.lobbySecondsLeft === 'number') setLobbyWaitSec(p.lobbySecondsLeft);
+    const onCwRoomState = (roomSnap: any) => {
+      setActiveLobby(roomSnap);
+      setLobbyPlayers(roomSnap.players || []);
+      if (typeof roomSnap.lobbySecondsLeft === 'number') setLobbyWaitSec(roomSnap.lobbySecondsLeft);
     };
-    const onState = (p: any) => {
-      if (p.readyUserIds) setLobbyReadyIds(p.readyUserIds);
-    };
-    const onTimer = (p: { secondsLeft: number }) => setLobbyWaitSec(p.secondsLeft);
-    const onCountdown = (p: { secondsLeft: number }) => {
+    const onCwTimer = (p: { secondsLeft: number }) => setLobbyWaitSec(p.secondsLeft);
+    const onCwCountdown = (p: { secondsLeft: number }) => {
       soundEngine.countdown();
-      setStatus(`Starting in ${p.secondsLeft}...`);
-    };
-    const onQuestion = (p: any) => {
-      setStatus(`Round ${p.round}/${p.totalRounds}: ${p.hint} (${p.scrambled})`);
-    };
-    const onFinished = (p: any) => {
-      const top = p.standings?.[0];
-      if (top) {
-        setWinnerPopup({
-          winnerName: top.displayName || top.username,
-          subtitle: `Won Lobby ${p.roomCode} (70% Pot Winner)`,
-          coinsAwarded: top.coinsAwarded ?? 0,
-          gemsAwarded: 15,
-          xpAwarded: top.xpAwarded ?? 0,
-        });
-      }
-      setActiveLobby(null);
+      setLobbyCountdown(p.secondsLeft);
       setLobbyWaitSec(null);
-      refreshUser();
+      setStatus(`Game starting in ${p.secondsLeft}...`);
     };
-    const onCancelled = (p: { reason: string; refundedCoins: number }) => {
+    const onCwStartBoard = (p: { board: any; room?: any }) => {
+      setLobbyCountdown(null);
+      setLobbyWaitSec(null);
+      if (p.room) {
+        setActiveLobby(p.room);
+        setLobbyPlayers(p.room.players || []);
+      }
+      setLobbyBoard(p.board);
+      setLobbyEntries({});
+      setLobbyCorrectWords([]);
+      if (p.board?.words?.[0]) {
+        setLobbySelWordId(p.board.words[0].id);
+        setLobbySelCell({ row: p.board.words[0].startRow, col: p.board.words[0].startCol });
+      }
+      setStatus(`Live Crossword Started! Fill all words to win!`);
+    };
+    const onCwFinished = (p: any) => {
+      setLobbyCountdown(null);
+      if (p.completedSolution) setLobbyEntries(p.completedSolution);
+      if (p.players) setLobbyPlayers(p.players);
+      if (p.draw) {
+        soundEngine.loss();
+        setStatus('⏱️ Time Up — Match Draw!');
+      } else if (p.winner) {
+        if (p.winner.userId !== user.id) soundEngine.loss();
+        setWinnerPopup({
+          winnerName: p.winner.displayName || p.winner.username,
+          subtitle: p.reason || `Won Lobby ${p.roomCode} (70% Pot Winner)`,
+          coinsAwarded: p.coinsAwarded ?? 0,
+          gemsAwarded: p.gemsAwarded ?? 5,
+          xpAwarded: p.xpAwarded ?? 150,
+        });
+        setStatus(`🏆 ${p.winner.displayName || p.winner.username} won +${p.coinsAwarded} Coins!`);
+      }
+      refreshUser();
+      apiRequest('/crossword/lobbies').then(setOpenLobbies).catch(() => {});
+    };
+    const onCwCancelled = (p: { reason: string; refundedCoins: number }) => {
       soundEngine.loss();
       setActiveLobby(null);
+      setLobbyBoard(null);
       setLobbyWaitSec(null);
+      setLobbyCountdown(null);
       setStatus(`Cancelled • Refunded ${p.refundedCoins}C`);
       refreshUser();
-      apiRequest('/matches').then(setOpenLobbies).catch(() => {});
+      apiRequest('/crossword/lobbies').then(setOpenLobbies).catch(() => {});
     };
-    socket.on('room:updated', onUpdated);
-    socket.on('room:state', onState);
-    socket.on('lobby:timer', onTimer);
-    socket.on('game:countdown', onCountdown);
-    socket.on('game:question', onQuestion);
-    socket.on('game:finished', onFinished);
-    socket.on('lobby:cancelled', onCancelled);
+    socket.on('cw:room_state', onCwRoomState);
+    socket.on('cw:timer', onCwTimer);
+    socket.on('cw:countdown', onCwCountdown);
+    socket.on('cw:start_board', onCwStartBoard);
+    socket.on('cw:finished', onCwFinished);
+    socket.on('cw:cancelled', onCwCancelled);
     return () => {
-      socket.off('room:updated', onUpdated);
-      socket.off('room:state', onState);
-      socket.off('lobby:timer', onTimer);
-      socket.off('game:countdown', onCountdown);
-      socket.off('game:question', onQuestion);
-      socket.off('game:finished', onFinished);
-      socket.off('lobby:cancelled', onCancelled);
+      socket.off('cw:room_state', onCwRoomState);
+      socket.off('cw:timer', onCwTimer);
+      socket.off('cw:countdown', onCwCountdown);
+      socket.off('cw:start_board', onCwStartBoard);
+      socket.off('cw:finished', onCwFinished);
+      socket.off('cw:cancelled', onCwCancelled);
     };
   }, [user?.id]);
 
@@ -470,28 +494,30 @@ export function KotlinPreviewPage() {
   const createAndroidLobby = () => {
     const socket = getArenaSocket();
     socket.emit(
-      'room:create',
+      'cw:create',
       {
-        matchMode: lobbyMode,
         difficulty: lobbyDifficulty,
-        maxPlayers: lobbyMode === '1v1' ? 2 : 10,
-        totalRounds: 5,
+        maxPlayers: lobbyMaxPlayers,
         entryFeeCoins: lobbyFee,
       },
       (res: any) => {
         if (!res?.ok) {
           soundEngine.wrong();
-          setStatus(res?.error || 'Could not create lobby');
+          const msg = res?.error || 'Could not create lobby';
+          setStatus(msg);
+          if (/play chance/i.test(msg)) setNoChanceOpen(true);
           return;
         }
-        soundEngine.correct();
-        setActiveLobby(res.match);
-        setLobbyPlayers(res.players || []);
-        setLobbyReadyIds(res.readyUserIds || []);
-        setLobbyWaitSec(res.lobbySecondsLeft ?? 30);
-        setRoomCode(res.match.roomCode);
-        setStatus(`Room ${res.match.roomCode} live • 30s wait`);
+        soundEngine.coinUse();
+        setActiveLobby(res.room);
+        setLobbyPlayers(res.room.players || []);
+        setLobbyBoard(null);
+        setLobbyCountdown(null);
+        setLobbyWaitSec(res.room.lobbySecondsLeft ?? 50);
+        setRoomCode('');
+        setStatus(`Room ${res.room.roomCode} live • waiting to join players`);
         refreshUser();
+        apiRequest('/crossword/lobbies').then(setOpenLobbies).catch(() => {});
       },
     );
   };
@@ -500,19 +526,21 @@ export function KotlinPreviewPage() {
     const target = (codeOverride || roomCode).trim().toUpperCase();
     if (!target) return;
     const socket = getArenaSocket();
-    socket.emit('room:join', { roomCode: target }, (res: any) => {
+    socket.emit('cw:join', { roomCode: target }, (res: any) => {
       if (!res?.ok) {
         soundEngine.wrong();
-        setStatus(res?.error || 'Room not found');
+        const msg = res?.error || 'Lobby not found';
+        setStatus(msg);
+        if (/play chance/i.test(msg)) setNoChanceOpen(true);
         return;
       }
-      soundEngine.correct();
-      setActiveLobby(res.match);
-      setLobbyPlayers(res.players || []);
-      setLobbyReadyIds(res.readyUserIds || []);
-      if (typeof res.lobbySecondsLeft === 'number') setLobbyWaitSec(res.lobbySecondsLeft);
-      setRoomCode(res.match.roomCode);
-      setStatus(`Joined ${res.match.roomCode}`);
+      soundEngine.coinUse();
+      setActiveLobby(res.room);
+      setLobbyPlayers(res.room.players || []);
+      setLobbyWaitSec(res.room.lobbySecondsLeft ?? 50);
+      setLobbyBoard(res.board || null);
+      setRoomCode('');
+      setStatus(`Joined ${res.room.roomCode}`);
       refreshUser();
     });
   };
@@ -520,12 +548,37 @@ export function KotlinPreviewPage() {
   const leaveAndroidLobby = () => {
     if (!activeLobby) return;
     const socket = getArenaSocket();
-    socket.emit('room:leave', { roomCode: activeLobby.roomCode }, () => {
+    socket.emit('cw:leave', { roomCode: activeLobby.roomCode }, () => {
       setActiveLobby(null);
       setLobbyPlayers([]);
+      setLobbyBoard(null);
       setLobbyWaitSec(null);
-      setStatus('Left lobby (entry forfeited)');
-      apiRequest('/matches').then(setOpenLobbies).catch(() => {});
+      setLobbyCountdown(null);
+      setStatus('Left lobby (entry coins stay in pot)');
+      apiRequest('/crossword/lobbies').then(setOpenLobbies).catch(() => {});
+    });
+  };
+
+  const enterLobbyBoardLetter = (ch: string) => {
+    if (!lobbyBoard || !lobbySelCell || !activeLobby) return;
+    soundEngine.click();
+    const next = { ...lobbyEntries, [`${lobbySelCell.row},${lobbySelCell.col}`]: ch.toUpperCase() };
+    setLobbyEntries(next);
+
+    // Auto-advance within active word
+    const activeW = lobbyBoard.words?.find((w: any) => w.id === lobbySelWordId);
+    if (activeW) {
+      const cells = Array.from({ length: activeW.length }).map((_, i) => ({
+        row: activeW.direction === 'H' ? activeW.startRow : activeW.startRow + i,
+        col: activeW.direction === 'H' ? activeW.startCol + i : activeW.startCol,
+      }));
+      const idx = cells.findIndex((c) => c.row === lobbySelCell.row && c.col === lobbySelCell.col);
+      if (idx >= 0 && idx < cells.length - 1) setLobbySelCell(cells[idx + 1]);
+    }
+
+    // Silent live progress check (never leaks letters to opponents; auto-wins if all filled correctly!)
+    getArenaSocket().emit('cw:progress', { roomCode: activeLobby.roomCode, cells: next }, (res: any) => {
+      if (res?.correctWords) setLobbyCorrectWords(res.correctWords);
     });
   };
 
@@ -759,10 +812,11 @@ export function KotlinPreviewPage() {
             </span>
           </div>
 
-          {/* 0. 3-SECOND ANIMATED SPLASH SCREEN */}
+          {/* 0. 3-SECOND ANIMATED SPLASH SCREEN (WITH FLOATING COINS ANIMATION) */}
           {showSplash ? (
             <div
               style={{
+                position: 'relative',
                 flex: 1,
                 padding: '24px 22px',
                 display: 'flex',
@@ -771,8 +825,36 @@ export function KotlinPreviewPage() {
                 alignItems: 'center',
                 textAlign: 'center',
                 gap: 18,
+                overflow: 'hidden',
               }}
             >
+              {/* Animated Rising & Spinning Golden Coins Shower */}
+              {[
+                { left: '8%', bottom: 20, delay: '0s', size: '1.3rem', icon: '🪙' },
+                { left: '20%', bottom: 60, delay: '0.35s', size: '1.1rem', icon: '🪙' },
+                { left: '34%', bottom: 10, delay: '0.7s', size: '1.45rem', icon: '🪙' },
+                { left: '48%', bottom: 40, delay: '0.18s', size: '1.15rem', icon: '💎' },
+                { left: '62%', bottom: 15, delay: '0.52s', size: '1.4rem', icon: '🪙' },
+                { left: '76%', bottom: 55, delay: '0.9s', size: '1.2rem', icon: '🪙' },
+                { left: '88%', bottom: 25, delay: '0.28s', size: '1.35rem', icon: '🪙' },
+                { left: '15%', bottom: 120, delay: '0.62s', size: '1.05rem', icon: '✨' },
+                { left: '82%', bottom: 130, delay: '0.45s', size: '1.15rem', icon: '💎' },
+              ].map((c, idx) => (
+                <div
+                  key={`splash-coin-${idx}`}
+                  className="coin-float"
+                  style={{
+                    left: c.left,
+                    bottom: c.bottom,
+                    animationDelay: c.delay,
+                    fontSize: c.size,
+                    filter: 'drop-shadow(0 0 10px rgba(255,202,87,0.75))',
+                    zIndex: 0,
+                  }}
+                >
+                  {c.icon}
+                </div>
+              ))}
               <span
                 className="badge-pill"
                 style={{
@@ -1484,113 +1566,260 @@ export function KotlinPreviewPage() {
                   </>
                 )}
 
-                {/* TAB 1: FULL 2027 AAA ANDROID LOBBY (SYNCED WITH WEB LOBBY) */}
+                {/* TAB 1: LIVE SYNCHRONIZED CROSSWORD LOBBY (SEARCH/COPY CODE, 50s AUTO-START, PRIVATE BOARD + PROGRESS) */}
                 {tab === 'arena' && (
                   <>
                     {activeLobby ? (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                        {/* Top Bar: Left Leave + Room Code + WhatsApp */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                        {/* Top Bar: Left Leave + Room Code + Copy + WhatsApp */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 5 }}>
                           <button
                             type="button"
                             className="btn-ghost"
-                            style={{ padding: '5px 8px', fontSize: '0.68rem', borderColor: '#FF5268', color: '#ff8a9b' }}
+                            style={{ padding: '5px 8px', fontSize: '0.66rem', borderColor: '#FF5268', color: '#ff8a9b' }}
                             onClick={leaveAndroidLobby}
                           >
-                            ← Leave
+                            ← {lobbyBoard ? 'Leave Game' : 'Leave'}
                           </button>
-                          <span className="badge-pill" style={{ background: 'rgba(54,229,255,0.18)', color: 'var(--neon-cyan)', fontSize: '0.66rem' }}>
-                            {activeLobby.roomCode} • {(activeLobby.difficulty || 'easy').toUpperCase()}
-                          </span>
+                          <button
+                            type="button"
+                            className="badge-pill"
+                            style={{ background: 'rgba(54,229,255,0.18)', color: 'var(--neon-cyan)', fontSize: '0.64rem', border: '1px solid rgba(54,229,255,0.4)', cursor: 'pointer' }}
+                            onClick={() => {
+                              navigator.clipboard?.writeText(activeLobby.roomCode);
+                              soundEngine.click();
+                              setStatus(`Copied Lobby Code ${activeLobby.roomCode}`);
+                            }}
+                            title="Tap to Copy Lobby Code"
+                          >
+                            📋 {activeLobby.roomCode} • {(activeLobby.difficulty || 'easy').toUpperCase()}
+                          </button>
                           <button
                             type="button"
                             className="btn-ghost"
-                            style={{ padding: '5px 8px', fontSize: '0.68rem', borderColor: '#25D366', color: '#25D366' }}
+                            style={{ padding: '5px 7px', fontSize: '0.66rem', borderColor: '#25D366', color: '#25D366' }}
                             onClick={() => shareAndroidWhatsApp(activeLobby.roomCode, activeLobby.entryFeeCoins || 0, activeLobby.prizePoolCoins || 0)}
                           >
                             WA
                           </button>
                         </div>
 
-                        {/* Pot + 30s Countdown */}
-                        <div style={{ background: '#121A36', borderRadius: 14, padding: 11, textAlign: 'center', border: '1px solid rgba(255,202,87,0.45)' }}>
-                          <div className="font-display text-gold" style={{ fontSize: '0.8rem' }}>
+                        {/* Pot + Live Status */}
+                        <div style={{ background: '#121A36', borderRadius: 14, padding: 10, textAlign: 'center', border: '1px solid rgba(255,202,87,0.45)' }}>
+                          <div className="font-display text-gold" style={{ fontSize: '0.78rem' }}>
                             🏆 POT {activeLobby.prizePoolCoins || 0}C • 70% WIN ({Math.round((activeLobby.prizePoolCoins || 0) * 0.7)}C)
                           </div>
-                          {lobbyWaitSec !== null && (
+                          {lobbyCountdown !== null ? (
+                            <div className="font-display text-cyan" style={{ fontSize: '1.1rem', marginTop: 4 }}>
+                              🚀 STARTING IN {lobbyCountdown}...
+                            </div>
+                          ) : !lobbyBoard ? (
                             <div className="text-cyan" style={{ fontSize: '0.7rem', marginTop: 3, fontWeight: 700 }}>
-                              ⏳ {lobbyWaitSec}s • Min {activeLobby.matchMode === '1v1' ? 2 : 3} to start (else refund)
+                              ⏳ Game will start in {lobbyWaitSec ?? 50}s — waiting to join players ({lobbyPlayers.filter((p) => !p.left).length}/{activeLobby.maxPlayers || 3})
+                            </div>
+                          ) : (
+                            <div className="text-green" style={{ fontSize: '0.68rem', marginTop: 2, fontWeight: 700 }}>
+                              🎨 LIVE BOARD • Solve privately — 1st to complete wins!
                             </div>
                           )}
                         </div>
 
-                        {/* Player Seats */}
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
-                          {Array.from({ length: Math.min(activeLobby.maxPlayers || 6, 6) }).map((_, i) => {
-                            const p = lobbyPlayers[i];
-                            if (!p) {
-                              return (
-                                <div key={`s-${i}`} style={{ padding: 8, borderRadius: 10, border: '1px dashed rgba(255,255,255,0.18)', textAlign: 'center', fontSize: '0.64rem', color: '#7f8fb3' }}>
-                                  + Seat {i + 1}
-                                </div>
-                              );
-                            }
-                            const isR = lobbyReadyIds.includes(p.userId);
-                            const isL = p.connectionStatus === 'left';
-                            return (
-                              <div key={p.userId} style={{ padding: 7, borderRadius: 10, background: '#121A36', border: `1px solid ${isL ? '#FF5268' : isR ? '#29E68C' : '#36E5FF'}`, textAlign: 'center' }}>
-                                <div style={{ fontWeight: 800, fontSize: '0.68rem' }}>{p.displayName}</div>
-                                <div style={{ fontSize: '0.58rem', color: isL ? '#FF5268' : isR ? '#29E68C' : '#FFCA57', fontWeight: 800 }}>
-                                  {isL ? 'LEFT' : isR ? '✓ READY' : 'WAIT'}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
+                        {/* AUTO-DISPLAYED LIVE SYNCHRONIZED CROSSWORD BOARD WHEN GAME STARTS */}
+                        {lobbyBoard ? (
+                          <div style={{ background: '#121A36', borderRadius: 16, padding: 10, border: '1.5px solid rgba(54,229,255,0.5)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                              <span className="font-display text-cyan" style={{ fontSize: '0.72rem' }}>
+                                WORDS: {lobbyCorrectWords.length}/{lobbyBoard.words?.length || 0}
+                              </span>
+                              <button
+                                type="button"
+                                className="btn-ghost"
+                                style={{ padding: '3px 7px', fontSize: '0.64rem', color: '#FFCA57' }}
+                                onClick={async () => {
+                                  try {
+                                    const h = await apiRequest(`/crossword/${lobbyBoard.puzzleId}/hint`, {
+                                      method: 'POST',
+                                      body: JSON.stringify({ type: 'reveal_letter', wordId: lobbySelWordId || undefined, filledCells: lobbyEntries }),
+                                    });
+                                    soundEngine.coinUse();
+                                    const next = { ...lobbyEntries, [`${h.row},${h.col}`]: h.letter };
+                                    setLobbyEntries(next);
+                                    getArenaSocket().emit('cw:progress', { roomCode: activeLobby.roomCode, cells: next });
+                                    refreshUser();
+                                  } catch (err: any) {
+                                    setStatus(err.message || 'Need 10 Coins for hint');
+                                  }
+                                }}
+                              >
+                                💡 -10C
+                              </button>
+                            </div>
 
-                        {/* Ready & Launch */}
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          <button
-                            type="button"
-                            className="btn-neon"
-                            style={{ flex: 1, padding: '8px', fontSize: '0.72rem' }}
-                            onClick={() => {
-                              const amR = lobbyReadyIds.includes(user.id);
-                              getArenaSocket().emit('player:ready', { roomCode: activeLobby.roomCode, ready: !amR });
-                            }}
-                          >
-                            {lobbyReadyIds.includes(user.id) ? '✓ READY' : 'READY UP'}
-                          </button>
-                          {activeLobby.hostUserId === user.id && (
+                            {/* Private Synchronized Grid */}
+                            <div style={{ overflowX: 'auto', display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
+                              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${lobbyBoard.cols}, 32px)`, gap: 4 }}>
+                                {Array.from({ length: lobbyBoard.rows }).map((_, r) =>
+                                  Array.from({ length: lobbyBoard.cols }).map((__, c) => {
+                                    const k = `${r},${c}`;
+                                    const cell = lobbyBoard.cells.find((x: any) => x.row === r && x.col === c);
+                                    const clue = lobbyBoard.words.find((w: any) => w.clueRow === r && w.clueCol === c);
+                                    if (cell) {
+                                      const sel = lobbySelCell?.row === r && lobbySelCell?.col === c;
+                                      const done = cell.wordIds.some((id: string) => lobbyCorrectWords.includes(id));
+                                      return (
+                                        <button
+                                          key={k}
+                                          type="button"
+                                          onClick={() => {
+                                            setLobbySelCell({ row: r, col: c });
+                                            setLobbySelWordId(cell.wordIds[0]);
+                                          }}
+                                          style={{
+                                            width: 32,
+                                            height: 32,
+                                            borderRadius: 7,
+                                            fontFamily: 'Orbitron, sans-serif',
+                                            fontSize: '0.84rem',
+                                            fontWeight: 800,
+                                            color: done ? '#052814' : '#fff',
+                                            background: done ? '#29E68C' : sel ? '#36E5FF' : '#19224B',
+                                            border: cell.isIntersection ? '1.5px solid #FFCA57' : '1px solid rgba(54,229,255,0.45)',
+                                            cursor: 'pointer',
+                                          }}
+                                        >
+                                          {lobbyEntries[k] || ''}
+                                        </button>
+                                      );
+                                    }
+                                    if (clue) {
+                                      return (
+                                        <button
+                                          key={k}
+                                          type="button"
+                                          onClick={() => {
+                                            setLobbySelWordId(clue.id);
+                                            setLobbySelCell({ row: clue.startRow, col: clue.startCol });
+                                          }}
+                                          style={{
+                                            width: 32,
+                                            height: 32,
+                                            borderRadius: 7,
+                                            background: 'rgba(119,59,255,0.28)',
+                                            border: '1px solid #9D6BFF',
+                                            fontSize: '1rem',
+                                            cursor: 'pointer',
+                                          }}
+                                        >
+                                          {clue.pictureIcon}
+                                        </button>
+                                      );
+                                    }
+                                    return <div key={k} style={{ width: 32, height: 32 }} />;
+                                  }),
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Letter Bank for Private Entry */}
+                            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 5, marginBottom: 8 }}>
+                              {(lobbyBoard.letterBank || []).map((ch: string, idx: number) => (
+                                <button
+                                  key={`${ch}-${idx}`}
+                                  type="button"
+                                  className="letter-tile"
+                                  style={{ width: 32, height: 34, fontSize: '0.82rem', borderRadius: 8 }}
+                                  onClick={() => enterLobbyBoardLetter(ch)}
+                                >
+                                  {ch}
+                                </button>
+                              ))}
+                              <button
+                                type="button"
+                                className="btn-ghost"
+                                style={{ padding: '4px 8px', fontSize: '0.7rem' }}
+                                onClick={() => {
+                                  if (!lobbySelCell) return;
+                                  const next = { ...lobbyEntries };
+                                  delete next[`${lobbySelCell.row},${lobbySelCell.col}`];
+                                  setLobbyEntries(next);
+                                }}
+                              >
+                                ⌫
+                              </button>
+                            </div>
+
                             <button
                               type="button"
                               className="btn-neon btn-gold"
-                              style={{ flex: 1, padding: '8px', fontSize: '0.72rem' }}
+                              style={{ width: '100%', padding: '8px', fontSize: '0.74rem' }}
                               onClick={() => {
-                                getArenaSocket().emit('game:start', { roomCode: activeLobby.roomCode, allowSolo: true }, (r: any) => {
-                                  if (!r?.ok) setStatus(r?.error || 'Cannot start');
+                                getArenaSocket().emit('cw:submit', { roomCode: activeLobby.roomCode, cells: lobbyEntries }, (res: any) => {
+                                  if (res?.correctWords) setLobbyCorrectWords(res.correctWords);
+                                  if (res && !res.solved) {
+                                    soundEngine.wrong();
+                                    setStatus(`${res.correctWords?.length || 0}/${lobbyBoard.words.length} words matched — keep going!`);
+                                  }
                                 });
                               }}
                             >
-                              START
+                              Verify &amp; Claim Win
                             </button>
-                          )}
-                        </div>
+                          </div>
+                        ) : (
+                          <>
+                            {/* Waiting Room Player Seats */}
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+                              {Array.from({ length: Math.min(activeLobby.maxPlayers || 3, 6) }).map((_, i) => {
+                                const p = lobbyPlayers[i];
+                                if (!p) {
+                                  return (
+                                    <div key={`s-${i}`} style={{ padding: 8, borderRadius: 10, border: '1px dashed rgba(255,255,255,0.18)', textAlign: 'center', fontSize: '0.64rem', color: '#7f8fb3' }}>
+                                      + Seat {i + 1}
+                                    </div>
+                                  );
+                                }
+                                return (
+                                  <div key={p.userId} style={{ padding: 7, borderRadius: 10, background: '#121A36', border: `1px solid ${p.left ? '#FF5268' : '#29E68C'}`, textAlign: 'center' }}>
+                                    <div style={{ fontWeight: 800, fontSize: '0.68rem' }}>{p.displayName}</div>
+                                    <div style={{ fontSize: '0.58rem', color: p.left ? '#FF5268' : '#29E68C', fontWeight: 800 }}>
+                                      {p.left ? 'LEFT' : 'JOINED'}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
 
-                        {/* Live Warning-to-Green Progress List */}
+                            {activeLobby.hostUserId === user.id && (
+                              <button
+                                type="button"
+                                className="btn-neon btn-gold"
+                                style={{ width: '100%', padding: '8px', fontSize: '0.72rem' }}
+                                onClick={() => {
+                                  getArenaSocket().emit('cw:start', { roomCode: activeLobby.roomCode, allowSolo: true }, (r: any) => {
+                                    if (!r?.ok) setStatus(r?.error || 'Cannot start');
+                                  });
+                                }}
+                              >
+                                START NOW
+                              </button>
+                            )}
+                          </>
+                        )}
+
+                        {/* Live Warning-to-Green Player Progress List Below Board */}
                         <div style={{ background: '#121A36', borderRadius: 12, padding: 10 }}>
-                          <div className="font-display text-cyan" style={{ fontSize: '0.66rem', marginBottom: 6 }}>PLAYER PROGRESS</div>
+                          <div className="font-display text-cyan" style={{ fontSize: '0.66rem', marginBottom: 6 }}>LIVE PLAYER PROGRESS</div>
                           {lobbyPlayers.map((p) => {
-                            const pct = Math.min(100, Math.round(((p.correctAnswers || 0) / (activeLobby.totalRounds || 5)) * 100));
-                            const color = pct >= 70 ? '#29E68C' : pct >= 35 ? '#FFCA57' : '#FF5268';
+                            const pct = Math.min(100, Math.round(p.progressPct || 0));
+                            const color = p.left ? '#FF5268' : pct >= 70 ? '#29E68C' : pct >= 35 ? '#FFCA57' : '#FF5268';
                             return (
-                              <div key={`ap-${p.userId}`} style={{ marginBottom: 5 }}>
+                              <div key={`ap-${p.userId}`} style={{ marginBottom: 5, opacity: p.left ? 0.55 : 1 }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.66rem', marginBottom: 2 }}>
-                                  <span>{p.displayName}</span>
+                                  <span>{p.displayName} {p.left ? '(LEFT)' : ''}</span>
                                   <strong style={{ color }}>{pct}%</strong>
                                 </div>
                                 <div style={{ height: 5, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
-                                  <div style={{ width: `${Math.max(4, pct)}%`, height: '100%', background: color }} />
+                                  <div style={{ width: `${Math.max(4, pct)}%`, height: '100%', background: color, transition: 'width 0.25s ease' }} />
                                 </div>
                               </div>
                             );
@@ -1599,19 +1828,18 @@ export function KotlinPreviewPage() {
                       </div>
                     ) : (
                       <>
-                        {/* Compact Create Lobby Card */}
+                        {/* Compact Create Crossword Lobby Card */}
                         <div style={{ background: '#121A36', borderRadius: 16, padding: 12, border: '1px solid rgba(54,229,255,0.38)', display: 'flex', flexDirection: 'column', gap: 8 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span className="font-display text-cyan" style={{ fontSize: '0.78rem' }}>CREATE LOBBY</span>
+                            <span className="font-display text-cyan" style={{ fontSize: '0.78rem' }}>CREATE CROSSWORD LOBBY</span>
                             <span className="text-gold" style={{ fontSize: '0.64rem', fontWeight: 700 }}>70% Win • 50s Wait</span>
                           </div>
-                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                            <button type="button" className={lobbyMode === 'multiplayer' ? 'btn-neon btn-gold' : 'btn-ghost'} style={{ padding: '6px', fontSize: '0.68rem' }} onClick={() => setLobbyMode('multiplayer')}>
-                              3–10 Arena
-                            </button>
-                            <button type="button" className={lobbyMode === '1v1' ? 'btn-neon btn-magenta' : 'btn-ghost'} style={{ padding: '6px', fontSize: '0.68rem' }} onClick={() => setLobbyMode('1v1')}>
-                              1v1 Duel
-                            </button>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
+                            {[3, 4, 6].map((mp) => (
+                              <button key={mp} type="button" className={lobbyMaxPlayers === mp ? 'btn-neon btn-magenta' : 'btn-ghost'} style={{ padding: '5px', fontSize: '0.66rem' }} onClick={() => setLobbyMaxPlayers(mp)}>
+                                {mp} Players
+                              </button>
+                            ))}
                           </div>
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
                             {(['soft', 'easy', 'hard'] as const).map((d) => (
@@ -1632,7 +1860,7 @@ export function KotlinPreviewPage() {
                           </button>
                         </div>
 
-                        {/* Search / Join + 5 Live Lobbies */}
+                        {/* Search / Paste Lobby Code + Sync Live Lobbies */}
                         <div style={{ background: '#121A36', borderRadius: 16, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
                           <div style={{ display: 'flex', gap: 5 }}>
                             <input
@@ -1640,43 +1868,83 @@ export function KotlinPreviewPage() {
                               name="roomCode"
                               className="neon-input"
                               style={{ padding: '7px 9px', fontSize: '0.74rem' }}
-                              placeholder="Room Code..."
+                              placeholder="Search / Paste Lobby Code..."
                               value={roomCode}
                               onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
                             />
-                            <button type="button" className="btn-neon" style={{ padding: '7px 10px', fontSize: '0.72rem' }} onClick={() => joinAndroidLobby()}>
-                              Join
-                            </button>
-                            <button type="button" className="btn-ghost" style={{ padding: '7px 8px', fontSize: '0.7rem' }} onClick={() => apiRequest('/matches').then(setOpenLobbies).catch(() => {})}>
+                            <button
+                              type="button"
+                              className="btn-neon"
+                              style={{ padding: '7px 9px', fontSize: '0.7rem' }}
+                              onClick={() => {
+                                soundEngine.click();
+                                apiRequest(`/crossword/lobbies${roomCode.trim() ? `?q=${encodeURIComponent(roomCode.trim())}` : ''}`)
+                                  .then(setOpenLobbies)
+                                  .catch(() => {});
+                              }}
+                            >
                               Sync
                             </button>
                           </div>
 
-                          <div className="font-display text-gold" style={{ fontSize: '0.7rem' }}>
-                            LIVE LOBBIES ({openLobbies.length})
-                          </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                            {openLobbies.slice(0, 5).map((r) => (
-                              <div key={r.id} style={{ padding: '8px 9px', borderRadius: 10, background: 'rgba(9,11,26,0.75)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                                <div>
-                                  <div className="font-display text-cyan" style={{ fontSize: '0.76rem' }}>
-                                    {r.roomCode} • {(r.difficulty || 'easy').toUpperCase()}
-                                  </div>
-                                  <div className="text-muted" style={{ fontSize: '0.64rem' }}>
-                                    {r.playerCount}/{r.maxPlayers} • {r.entryFeeCoins}C • 70% Win
-                                  </div>
+                          {(() => {
+                            const q = roomCode.trim().toUpperCase();
+                            const filtered = q
+                              ? openLobbies.filter(
+                                  (r) =>
+                                    String(r.roomCode || '').toUpperCase().includes(q) ||
+                                    String(r.name || '').toUpperCase().includes(q),
+                                )
+                              : openLobbies;
+                            return (
+                              <>
+                                <div className="font-display text-gold" style={{ fontSize: '0.7rem' }}>
+                                  {q ? `SEARCH RESULT (${filtered.length})` : `LIVE LOBBIES (${filtered.length})`}
                                 </div>
-                                <div style={{ display: 'flex', gap: 4 }}>
-                                  <button type="button" className="btn-neon btn-gold" style={{ padding: '5px 8px', fontSize: '0.66rem' }} onClick={() => joinAndroidLobby(r.roomCode)}>
-                                    JOIN
-                                  </button>
-                                  <button type="button" className="btn-ghost" style={{ padding: '5px 6px', fontSize: '0.64rem', borderColor: '#25D366', color: '#25D366' }} onClick={() => shareAndroidWhatsApp(r.roomCode, r.entryFeeCoins || 0, r.prizePoolCoins || 0)}>
-                                    WA
-                                  </button>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                  {filtered.slice(0, 6).map((r) => (
+                                    <div
+                                      key={r.roomCode}
+                                      onClick={() => joinAndroidLobby(r.roomCode)}
+                                      style={{
+                                        padding: '8px 9px',
+                                        borderRadius: 10,
+                                        background: 'rgba(9,11,26,0.8)',
+                                        border: '1px solid rgba(54,229,255,0.28)',
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        gap: 6,
+                                        cursor: 'pointer',
+                                      }}
+                                    >
+                                      <div>
+                                        <div className="font-display text-cyan" style={{ fontSize: '0.76rem' }}>
+                                          {r.roomCode} • {r.name || 'Live Lobby'}
+                                        </div>
+                                        <div className="text-muted" style={{ fontSize: '0.64rem' }}>
+                                          {r.playerCount ?? 0}/{r.maxPlayers ?? 6} • {r.entryFeeCoins}C • 70% Win
+                                        </div>
+                                      </div>
+                                      <div style={{ display: 'flex', gap: 4 }} onClick={(e) => e.stopPropagation()}>
+                                        <button type="button" className="btn-neon btn-gold" style={{ padding: '5px 8px', fontSize: '0.66rem' }} onClick={() => joinAndroidLobby(r.roomCode)}>
+                                          JOIN
+                                        </button>
+                                        <button type="button" className="btn-ghost" style={{ padding: '5px 6px', fontSize: '0.64rem', borderColor: '#25D366', color: '#25D366' }} onClick={() => shareAndroidWhatsApp(r.roomCode, r.entryFeeCoins || 0, r.prizePoolCoins || 0)}>
+                                          WA
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ))}
+                                  {filtered.length === 0 && (
+                                    <div className="text-muted" style={{ fontSize: '0.7rem', textAlign: 'center', padding: 10 }}>
+                                      No lobby matched "{q}". Click Sync to refresh.
+                                    </div>
+                                  )}
                                 </div>
-                              </div>
-                            ))}
-                          </div>
+                              </>
+                            );
+                          })()}
                         </div>
                       </>
                     )}

@@ -33,6 +33,7 @@ interface CrosswordRoomPlayer {
 export interface ActiveCrosswordRoom {
   roomCode: string;
   name: string;
+  difficulty: 'soft' | 'easy' | 'hard';
   hostUserId: string | null;
   levelNumber: number;
   entryFeeCoins: number;
@@ -44,6 +45,8 @@ export interface ActiveCrosswordRoom {
   players: Map<string, CrosswordRoomPlayer>;
   startedAtMs: number | null;
   matchTimer: NodeJS.Timeout | null;
+  lobbyEndsAtMs: number | null;
+  lobbyTimer: NodeJS.Timeout | null;
   isPublicCommon: boolean;
 }
 
@@ -95,17 +98,20 @@ export class CrosswordGateway implements OnModuleInit {
         this.rooms.set(p.code, {
           roomCode: p.code,
           name: p.name,
+          difficulty: p.level <= 3 ? 'soft' : p.level <= 15 ? 'easy' : 'hard',
           hostUserId: null,
           levelNumber: p.level,
           entryFeeCoins: p.fee,
           prizePoolCoins: 0,
-          maxPlayers: 10,
+          maxPlayers: 6,
           status: 'waiting',
           puzzleId,
           board,
           players: new Map(),
           startedAtMs: null,
           matchTimer: null,
+          lobbyEndsAtMs: null,
+          lobbyTimer: null,
           isPublicCommon: true,
         });
       }
@@ -168,9 +174,14 @@ export class CrosswordGateway implements OnModuleInit {
   }
 
   private serializeRoom(room: ActiveCrosswordRoom) {
+    const lobbySecondsLeft =
+      room.status === 'waiting' && room.lobbyEndsAtMs
+        ? Math.max(0, Math.ceil((room.lobbyEndsAtMs - Date.now()) / 1000))
+        : null;
     return {
       roomCode: room.roomCode,
       name: room.name,
+      difficulty: room.difficulty,
       hostUserId: room.hostUserId,
       levelNumber: room.levelNumber,
       entryFeeCoins: room.entryFeeCoins,
@@ -178,20 +189,205 @@ export class CrosswordGateway implements OnModuleInit {
       winnerSharePct: Math.round((1 - MATCH_OWNER_MARGIN_RATE) * 100), // 70%
       maxPlayers: room.maxPlayers,
       status: room.status,
+      lobbySecondsLeft,
       players: Array.from(room.players.values()),
     };
+  }
+
+  private clearLobbyTimer(room: ActiveCrosswordRoom) {
+    if (room.lobbyTimer) {
+      clearTimeout(room.lobbyTimer);
+      room.lobbyTimer = null;
+    }
+    room.lobbyEndsAtMs = null;
+  }
+
+  private scheduleLobbyWait(room: ActiveCrosswordRoom, waitSeconds = 50) {
+    this.clearLobbyTimer(room);
+    room.lobbyEndsAtMs = Date.now() + waitSeconds * 1000;
+    this.server.to(room.roomCode).emit('cw:timer', {
+      roomCode: room.roomCode,
+      secondsLeft: waitSeconds,
+    });
+    room.lobbyTimer = setTimeout(async () => {
+      room.lobbyTimer = null;
+      room.lobbyEndsAtMs = null;
+      if (room.status !== 'waiting') return;
+      const activePlayers = Array.from(room.players.values()).filter((p) => !p.left);
+      if (activePlayers.length >= 3) {
+        this.logger.log(`Crossword lobby ${room.roomCode} reached ${activePlayers.length} players at 50s — auto-starting!`);
+        this.launchCountdownAndBoard(room);
+      } else {
+        // Cancel & refund entry coins to all non-left players
+        room.status = 'finished';
+        for (const p of activePlayers) {
+          if (room.entryFeeCoins > 0) {
+            await this.walletService.creditReward({
+              userId: p.userId,
+              idempotencyKey: `cw_refund:${room.puzzleId}:${p.userId}`,
+              rewardType: 'match_refund',
+              coinsDelta: room.entryFeeCoins,
+              referenceId: room.puzzleId,
+              description: `Refunded ${room.entryFeeCoins} Coins — Lobby ${room.roomCode} cancelled (< 3 players in 50s)`,
+            });
+          } else {
+            await this.walletService.creditReward({
+              userId: p.userId,
+              idempotencyKey: `cw_refund:${room.puzzleId}:${p.userId}`,
+              rewardType: 'match_refund',
+              chancesDelta: 1,
+              referenceId: room.puzzleId,
+              description: `Refunded 1 Play Chance — Lobby ${room.roomCode} cancelled`,
+            });
+          }
+        }
+        this.server.to(room.roomCode).emit('cw:cancelled', {
+          roomCode: room.roomCode,
+          reason: 'Minimum 3 players did not join in 50s. Coins refunded!',
+          refundedCoins: room.entryFeeCoins,
+        });
+        this.ensureFiveCommonLobbies();
+      }
+    }, waitSeconds * 1000);
+  }
+
+  private launchCountdownAndBoard(room: ActiveCrosswordRoom) {
+    if (room.status !== 'waiting') return;
+    this.clearLobbyTimer(room);
+    const code = room.roomCode;
+    room.status = 'countdown';
+    let sec = 3;
+    this.server.to(code).emit('cw:countdown', { roomCode: code, secondsLeft: sec });
+
+    const cd = setInterval(() => {
+      sec -= 1;
+      if (sec > 0) {
+        this.server.to(code).emit('cw:countdown', { roomCode: code, secondsLeft: sec });
+      } else {
+        clearInterval(cd);
+        room.status = 'in_progress';
+        room.startedAtMs = Date.now();
+        this.server.to(code).emit('cw:start_board', {
+          roomCode: code,
+          serverStartedAt: room.startedAtMs,
+          board: toClientCrosswordBoard(room.puzzleId, room.board),
+          room: this.serializeRoom(room),
+        });
+
+        room.matchTimer = setTimeout(() => {
+          if (room.status === 'in_progress') {
+            room.status = 'finished';
+            this.server.to(code).emit('cw:finished', {
+              roomCode: code,
+              draw: true,
+              reason: 'Time Up — Match Draw!',
+              completedSolution: Object.fromEntries(
+                room.board.cells.map((c) => [`${c.row},${c.col}`, c.letter]),
+              ),
+              completedWords: room.board.words.map((w) => ({
+                id: w.id,
+                word: w.word,
+                pictureIcon: w.pictureIcon,
+                direction: w.direction,
+              })),
+              players: Array.from(room.players.values()),
+            });
+            this.ensureFiveCommonLobbies();
+          }
+        }, room.board.timeLimitSec * 1000);
+      }
+    }, 1000);
+  }
+
+  private async declareWinner(
+    room: ActiveCrosswordRoom,
+    winner: { userId: string; username: string; displayName: string },
+    reason?: string,
+  ) {
+    if (room.status === 'finished') return;
+    room.status = 'finished';
+    this.clearLobbyTimer(room);
+    if (room.matchTimer) clearTimeout(room.matchTimer);
+
+    const completionMs = Math.max(100, Date.now() - (room.startedAtMs || Date.now()));
+    const totalPot = room.prizePoolCoins;
+    const winnerCoins =
+      totalPot > 0
+        ? Math.round(totalPot * (1 - MATCH_OWNER_MARGIN_RATE)) // 70% to winner
+        : 200;
+    const ownerMarginCoins = totalPot > 0 ? totalPot - winnerCoins : 0; // 30% platform margin
+    const winnerXp = 150;
+    const winnerGems = 5;
+
+    if (ownerMarginCoins > 0) {
+      await this.walletService.recordOwnerRevenue({
+        source: 'match_margin',
+        coinsMargin: ownerMarginCoins,
+        referenceId: room.puzzleId,
+        description: `30% Crossword Pot Margin on ${room.roomCode} (Pot: ${totalPot} Coins, Winner 70%: ${winnerCoins} Coins)`,
+      });
+    }
+
+    await this.walletService.creditReward({
+      userId: winner.userId,
+      idempotencyKey: `cw_mp_win:${room.puzzleId}:${winner.userId}`,
+      rewardType: 'match_reward',
+      coinsDelta: winnerCoins,
+      gemsDelta: winnerGems,
+      xpDelta: winnerXp,
+      referenceId: room.puzzleId,
+      description: `Won Crossword Lobby ${room.roomCode} (70% Pot: ${winnerCoins} Coins)`,
+    });
+
+    this.server.to(room.roomCode).emit('cw:finished', {
+      roomCode: room.roomCode,
+      draw: false,
+      reason: reason || `Completed Crossword in ${(completionMs / 1000).toFixed(1)}s!`,
+      winner,
+      completionMs,
+      completionSec: Number((completionMs / 1000).toFixed(2)),
+      totalPotCoins: totalPot,
+      coinsAwarded: winnerCoins,
+      ownerMarginCoins,
+      gemsAwarded: winnerGems,
+      xpAwarded: winnerXp,
+      nextLevel: room.levelNumber + 1,
+      completedSolution: Object.fromEntries(
+        room.board.cells.map((c) => [`${c.row},${c.col}`, c.letter]),
+      ),
+      completedWords: room.board.words.map((w) => ({
+        id: w.id,
+        word: w.word,
+        pictureIcon: w.pictureIcon,
+        direction: w.direction,
+      })),
+      players: Array.from(room.players.values()),
+    });
+
+    this.logger.log(`Crossword lobby ${room.roomCode} won by ${winner.username} (70% pot: ${winnerCoins} coins)`);
+    this.ensureFiveCommonLobbies();
   }
 
   @SubscribeMessage('cw:create')
   async handleCreate(
     @ConnectedSocket() client: Socket,
-    @MessageBody() body: { levelNumber?: number; maxPlayers?: number; entryFeeCoins?: number; name?: string },
+    @MessageBody()
+    body: {
+      levelNumber?: number;
+      maxPlayers?: number;
+      entryFeeCoins?: number;
+      difficulty?: 'soft' | 'easy' | 'hard';
+      name?: string;
+    },
   ) {
     const u = await this.authenticateSocket(client);
     if (!u) return { ok: false, error: 'Unauthorized' };
 
-    const levelNumber = Math.max(1, Math.min(1000, Number(body?.levelNumber || 1)));
-    const maxPlayers = Math.min(10, Math.max(3, Number(body?.maxPlayers || 10)));
+    const difficulty: 'soft' | 'easy' | 'hard' =
+      body?.difficulty === 'soft' || body?.difficulty === 'hard' ? body.difficulty : 'easy';
+    const defaultLevel = difficulty === 'soft' ? 1 : difficulty === 'hard' ? 20 : 5;
+    const levelNumber = Math.max(1, Math.min(1000, Number(body?.levelNumber || defaultLevel)));
+    const maxPlayers = Math.min(10, Math.max(3, Number(body?.maxPlayers || 3)));
     const entryFeeCoins = Math.max(0, Math.floor(Number(body?.entryFeeCoins ?? 100)));
     const roomCode = genRoomCode();
     const puzzleId = randomUUID();
@@ -206,7 +402,8 @@ export class CrosswordGateway implements OnModuleInit {
     this.crosswordService.registerLiveBoard(puzzleId, board);
     const room: ActiveCrosswordRoom = {
       roomCode,
-      name: body?.name?.trim() || `${u.displayName}'s Live Lobby`,
+      name: body?.name?.trim() || `${u.displayName}'s ${difficulty.toUpperCase()} Lobby`,
+      difficulty,
       hostUserId: u.userId,
       levelNumber,
       entryFeeCoins,
@@ -231,11 +428,14 @@ export class CrosswordGateway implements OnModuleInit {
       ]),
       startedAtMs: null,
       matchTimer: null,
+      lobbyEndsAtMs: null,
+      lobbyTimer: null,
       isPublicCommon: true,
     };
 
     this.rooms.set(roomCode, room);
     await client.join(roomCode);
+    this.scheduleLobbyWait(room, 50);
     const snapshot = this.serializeRoom(room);
     this.server.to(roomCode).emit('cw:room_state', snapshot);
     return { ok: true, room: snapshot };
@@ -290,13 +490,55 @@ export class CrosswordGateway implements OnModuleInit {
     }
 
     await client.join(code);
+    if (room.status === 'waiting' && !room.lobbyTimer) {
+      this.scheduleLobbyWait(room, 50);
+    }
     const snapshot = this.serializeRoom(room);
     this.server.to(code).emit('cw:room_state', snapshot);
+
+    // Quick Auto-Start: if all seats in the lobby are filled, start right away!
+    const activeCount = Array.from(room.players.values()).filter((p) => !p.left).length;
+    if (room.status === 'waiting' && activeCount >= room.maxPlayers) {
+      this.logger.log(`Crossword lobby ${code} full (${activeCount}/${room.maxPlayers}) — quick auto-starting!`);
+      setTimeout(() => this.launchCountdownAndBoard(room), 700);
+    }
+
     return {
       ok: true,
       room: snapshot,
       board: room.status === 'in_progress' ? toClientCrosswordBoard(room.puzzleId, room.board) : null,
     };
+  }
+
+  @SubscribeMessage('cw:leave')
+  async handleLeave(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { roomCode: string },
+  ) {
+    const u = await this.authenticateSocket(client);
+    if (!u) return { ok: false, error: 'Unauthorized' };
+    const code = (body?.roomCode || '').trim().toUpperCase();
+    const room = this.rooms.get(code);
+    if (!room) return { ok: false, error: 'Room not found' };
+    const p = room.players.get(u.userId);
+    if (p) {
+      p.left = true;
+    }
+    await client.leave(code);
+    const snapshot = this.serializeRoom(room);
+    this.server.to(code).emit('cw:room_state', snapshot);
+
+    // If match is in progress and only 1 active player remains, they win the pot!
+    const remaining = Array.from(room.players.values()).filter((pl) => !pl.left);
+    if (room.status === 'in_progress' && remaining.length === 1) {
+      const sole = remaining[0];
+      await this.declareWinner(
+        room,
+        { userId: sole.userId, username: sole.username, displayName: sole.displayName },
+        'All other players left — Last Player Standing Wins 70% Pot!',
+      );
+    }
+    return { ok: true, room: snapshot };
   }
 
   @SubscribeMessage('cw:start')
@@ -322,49 +564,42 @@ export class CrosswordGateway implements OnModuleInit {
       };
     }
 
-    room.status = 'countdown';
-    let sec = 3;
-    this.server.to(code).emit('cw:countdown', { roomCode: code, secondsLeft: sec });
-
-    const cd = setInterval(() => {
-      sec -= 1;
-      if (sec > 0) {
-        this.server.to(code).emit('cw:countdown', { roomCode: code, secondsLeft: sec });
-      } else {
-        clearInterval(cd);
-        room.status = 'in_progress';
-        room.startedAtMs = Date.now();
-        // Same board & same words pushed simultaneously — players solve privately without seeing others' letters!
-        this.server.to(code).emit('cw:start_board', {
-          roomCode: code,
-          serverStartedAt: room.startedAtMs,
-          board: toClientCrosswordBoard(room.puzzleId, room.board),
-        });
-
-        room.matchTimer = setTimeout(() => {
-          if (room.status === 'in_progress') {
-            room.status = 'finished';
-            this.server.to(code).emit('cw:finished', {
-              roomCode: code,
-              draw: true,
-              reason: 'Time Up — Match Draw!',
-              completedSolution: Object.fromEntries(
-                room.board.cells.map((c) => [`${c.row},${c.col}`, c.letter]),
-              ),
-              completedWords: room.board.words.map((w) => ({
-                id: w.id,
-                word: w.word,
-                pictureIcon: w.pictureIcon,
-                direction: w.direction,
-              })),
-              players: Array.from(room.players.values()),
-            });
-          }
-        }, room.board.timeLimitSec * 1000);
-      }
-    }, 1000);
-
+    this.launchCountdownAndBoard(room);
     return { ok: true };
+  }
+
+  /**
+   * Silent live progress check as player fills cells separately:
+   * - Updates only percentage progress for opponents (never leaks letters!).
+   * - Auto-declares winner the instant all cells are filled correctly!
+   */
+  @SubscribeMessage('cw:progress')
+  async handleProgress(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { roomCode: string; cells: Record<string, string> },
+  ) {
+    const u = await this.authenticateSocket(client);
+    if (!u) return { ok: false };
+    const code = (body?.roomCode || '').trim().toUpperCase();
+    const room = this.rooms.get(code);
+    if (!room || room.status !== 'in_progress') return { ok: false };
+    const player = room.players.get(u.userId);
+    if (!player || player.left) return { ok: false };
+
+    const validation = this.crosswordService.validateAnswers(room.board, body.cells || {});
+    player.correctWordsCount = validation.correctWords.length;
+    player.progressPct = Math.round((validation.correctCellCount / validation.totalCells) * 100);
+    this.server.to(code).emit('cw:room_state', this.serializeRoom(room));
+
+    if (validation.isComplete) {
+      await this.declareWinner(room, {
+        userId: u.userId,
+        username: u.username,
+        displayName: u.displayName,
+      });
+      return { ok: true, solved: true, correctWords: validation.correctWords };
+    }
+    return { ok: true, solved: false, correctWords: validation.correctWords, progressPct: player.progressPct };
   }
 
   /**
@@ -400,69 +635,12 @@ export class CrosswordGateway implements OnModuleInit {
       return { ok: true, solved: false, ...validation };
     }
 
-    // FIRST VALID COMPLETE BOARD WINS 70% OF TOTAL POT!
-    room.status = 'finished';
-    if (room.matchTimer) clearTimeout(room.matchTimer);
-
-    const completionMs = Math.max(100, Date.now() - (room.startedAtMs || Date.now()));
-    const totalPot = room.prizePoolCoins;
-    const winnerCoins =
-      totalPot > 0
-        ? Math.round(totalPot * (1 - MATCH_OWNER_MARGIN_RATE)) // 70% to winner
-        : 200;
-    const ownerMarginCoins = totalPot > 0 ? totalPot - winnerCoins : 0; // 30% platform margin
-    const winnerXp = 150;
-    const winnerGems = 5;
-
-    if (ownerMarginCoins > 0) {
-      await this.walletService.recordOwnerRevenue({
-        source: 'match_margin',
-        coinsMargin: ownerMarginCoins,
-        referenceId: room.puzzleId,
-        description: `30% Crossword Pot Margin on ${code} (Pot: ${totalPot} Coins, Winner 70%: ${winnerCoins} Coins)`,
-      });
-    }
-
-    await this.walletService.creditReward({
+    await this.declareWinner(room, {
       userId: u.userId,
-      idempotencyKey: `cw_mp_win:${room.puzzleId}:${u.userId}`,
-      rewardType: 'match_reward',
-      coinsDelta: winnerCoins,
-      gemsDelta: winnerGems,
-      xpDelta: winnerXp,
-      referenceId: room.puzzleId,
-      description: `Won Crossword Lobby ${code} (70% Pot: ${winnerCoins} Coins) in ${(completionMs / 1000).toFixed(1)}s`,
+      username: u.username,
+      displayName: u.displayName,
     });
 
-    this.server.to(code).emit('cw:finished', {
-      roomCode: code,
-      draw: false,
-      winner: {
-        userId: u.userId,
-        username: u.username,
-        displayName: u.displayName,
-      },
-      completionMs,
-      completionSec: Number((completionMs / 1000).toFixed(2)),
-      totalPotCoins: totalPot,
-      coinsAwarded: winnerCoins,
-      ownerMarginCoins,
-      gemsAwarded: winnerGems,
-      xpAwarded: winnerXp,
-      nextLevel: room.levelNumber + 1,
-      completedSolution: Object.fromEntries(
-        room.board.cells.map((c) => [`${c.row},${c.col}`, c.letter]),
-      ),
-      completedWords: room.board.words.map((w) => ({
-        id: w.id,
-        word: w.word,
-        pictureIcon: w.pictureIcon,
-        direction: w.direction,
-      })),
-      players: Array.from(room.players.values()),
-    });
-
-    this.logger.log(`Crossword lobby ${code} won by ${u.username} (70% pot: ${winnerCoins} coins)`);
-    return { ok: true, solved: true, completionMs, coinsAwarded: winnerCoins };
+    return { ok: true, solved: true };
   }
 }

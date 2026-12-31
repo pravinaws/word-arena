@@ -48,11 +48,24 @@ fun WordRushSplashScreen(onFinished: () -> Unit) {
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = NeonDeepBg) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(28.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Animated Rising Coins & Gems in Splash Screen
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = ((progress * 240f) + 24f).dp, start = 24.dp, end = 24.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                listOf("🪙", "💎", "🪙", "✨", "🪙", "💎", "🪙").forEach { icon ->
+                    Text(icon, fontSize = 20.sp)
+                }
+            }
+            Column(
+                modifier = Modifier.fillMaxSize().padding(28.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
             Text("WORD RUSH ARENA", color = NeonCyan, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(6.dp))
             Text(
@@ -99,6 +112,7 @@ fun WordRushSplashScreen(onFinished: () -> Unit) {
             )
             Spacer(Modifier.height(10.dp))
             Text("Loading Game... ${(progress * 100).toInt()}%", color = NeonGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
