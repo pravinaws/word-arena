@@ -23,6 +23,10 @@ import { NoPlayChanceModal } from '../components/NoPlayChanceModal';
 export function MultiplayerRoom() {
   const { user, refreshUser } = useAuth();
   const [openLobbies, setOpenLobbies] = useState<any[]>([]);
+  const [lobbiesLoading, setLobbiesLoading] = useState(true);
+  const [lobbyActionBusy, setLobbyActionBusy] = useState<string | null>(null);
+  const [verifyingBoard, setVerifyingBoard] = useState(false);
+  const [hintBusy, setHintBusy] = useState(false);
   const [roomSearch, setRoomSearch] = useState('');
   const [difficulty, setDifficulty] = useState<'soft' | 'easy' | 'hard'>('easy');
   const [maxPlayers, setMaxPlayers] = useState<number>(3);
@@ -44,12 +48,15 @@ export function MultiplayerRoom() {
   const [error, setError] = useState('');
 
   const syncLobbies = async (query?: string) => {
+    setLobbiesLoading(true);
     try {
       const q = (query ?? roomSearch).trim();
       const list = await apiRequest(`/crossword/lobbies${q ? `?q=${encodeURIComponent(q)}` : ''}`);
       setOpenLobbies(list || []);
     } catch {
       // ignore
+    } finally {
+      setLobbiesLoading(false);
     }
   };
 
@@ -194,12 +201,15 @@ export function MultiplayerRoom() {
   });
 
   const createLobby = () => {
+    if (lobbyActionBusy) return;
     setError('');
     setStatusMsg('');
+    setLobbyActionBusy('Creating lobby...');
     getArenaSocket().emit(
       'cw:create',
       { difficulty, maxPlayers, entryFeeCoins },
       (res: any) => {
+        setLobbyActionBusy(null);
         if (!res?.ok) {
           const msg = res?.error || 'Could not create lobby';
           setError(msg);
@@ -219,10 +229,12 @@ export function MultiplayerRoom() {
 
   const joinLobby = (code: string) => {
     const target = code.trim().toUpperCase();
-    if (!target) return;
+    if (!target || lobbyActionBusy) return;
     setError('');
     setStatusMsg('');
+    setLobbyActionBusy(`Joining ${target}...`);
     getArenaSocket().emit('cw:join', { roomCode: target }, (res: any) => {
+      setLobbyActionBusy(null);
       if (!res?.ok) {
         const msg = res?.error || 'Lobby not found';
         setError(msg);
@@ -320,8 +332,8 @@ export function MultiplayerRoom() {
               </div>
             </div>
 
-            <button className="btn-neon btn-gold" style={{ width: '100%', padding: '12px' }} onClick={createLobby}>
-              <Plus size={17} /> CREATE LIVE LOBBY ({entryFeeCoins > 0 ? `${entryFeeCoins}C` : '1⚡'})
+            <button className="btn-neon btn-gold" style={{ width: '100%', padding: '12px' }} disabled={!!lobbyActionBusy} onClick={createLobby}>
+              {lobbyActionBusy ? <><span className="neon-spinner" /> {lobbyActionBusy}</> : <><Plus size={17} /> CREATE LIVE LOBBY ({entryFeeCoins > 0 ? `${entryFeeCoins}C` : '1⚡'})</>}
             </button>
 
             {error && (
@@ -337,8 +349,8 @@ export function MultiplayerRoom() {
               <h3 className="font-display text-gold" style={{ fontSize: '1.08rem', display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Users size={18} /> {q ? `SEARCH RESULT (${filtered.length})` : `LIVE LOBBIES (${filtered.length})`}
               </h3>
-              <button className="btn-neon" style={{ padding: '6px 12px', fontSize: '0.76rem' }} onClick={() => syncLobbies()}>
-                <RefreshCw size={13} /> Sync Live
+              <button className="btn-neon" style={{ padding: '6px 12px', fontSize: '0.76rem' }} disabled={lobbiesLoading} onClick={() => syncLobbies()}>
+                {lobbiesLoading ? <span className="neon-spinner" /> : <RefreshCw size={13} />} {lobbiesLoading ? 'Syncing...' : 'Sync Live'}
               </button>
             </div>
 
@@ -361,7 +373,11 @@ export function MultiplayerRoom() {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {filtered.slice(0, 6).map((r) => (
+              {lobbiesLoading ? (
+                <div style={{ padding: 24, textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, color: 'var(--neon-cyan)', fontSize: '0.84rem' }}>
+                  <span className="neon-spinner" /> Loading live lobbies...
+                </div>
+              ) : filtered.slice(0, 6).map((r) => (
                 <div
                   key={r.roomCode}
                   onClick={() => joinLobby(r.roomCode)}
@@ -395,7 +411,7 @@ export function MultiplayerRoom() {
                   </div>
                 </div>
               ))}
-              {filtered.length === 0 && (
+              {!lobbiesLoading && filtered.length === 0 && (
                 <div className="text-muted" style={{ textAlign: 'center', padding: 18, fontSize: '0.84rem' }}>
                   No live lobby matched "{q}". Click Sync Live to refresh.
                 </div>
@@ -485,8 +501,8 @@ export function MultiplayerRoom() {
                       <div style={{ fontWeight: 800, fontSize: '0.84rem', color: p ? '#fff' : '#7f8fb3' }}>
                         {p ? p.displayName : `+ Seat ${idx + 1}`}
                       </div>
-                      <div style={{ fontSize: '0.68rem', color: p ? (p.left ? '#FF5268' : '#29E68C') : '#64748b', fontWeight: 700 }}>
-                        {p ? (p.left ? 'LEFT' : 'JOINED') : 'WAITING'}
+                      <div style={{ fontSize: '0.68rem', color: p ? (p.left ? '#FF5268' : '#29E68C') : '#64748b', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        {p ? (p.left ? 'LEFT' : '✓ JOINED') : <><span className="neon-spinner" style={{ width: 9, height: 9 }} /> Loading...</>}
                       </div>
                     </div>
                   );
@@ -524,7 +540,9 @@ export function MultiplayerRoom() {
               <button
                 className="btn-ghost"
                 style={{ padding: '5px 10px', fontSize: '0.76rem', color: 'var(--neon-gold)', borderColor: 'rgba(255,202,87,0.45)' }}
+                disabled={hintBusy}
                 onClick={async () => {
+                  setHintBusy(true);
                   try {
                     const h = await apiRequest(`/crossword/${board.puzzleId}/hint`, {
                       method: 'POST',
@@ -537,10 +555,12 @@ export function MultiplayerRoom() {
                     refreshUser();
                   } catch (err: any) {
                     setStatusMsg(err.message || 'Need 10 Coins for hint');
+                  } finally {
+                    setHintBusy(false);
                   }
                 }}
               >
-                <Lightbulb size={13} /> -10C
+                {hintBusy ? <span className="neon-spinner" /> : <Lightbulb size={13} />} -10C
               </button>
             </div>
           </div>
@@ -638,8 +658,11 @@ export function MultiplayerRoom() {
           <div style={{ textAlign: 'center' }}>
             <button
               className="btn-neon btn-gold"
+              disabled={verifyingBoard}
               onClick={() => {
+                setVerifyingBoard(true);
                 getArenaSocket().emit('cw:submit', { roomCode: room.roomCode, cells: entries }, (res: any) => {
+                  setVerifyingBoard(false);
                   if (res?.correctWords) setCorrectWords(res.correctWords);
                   if (res && !res.solved) {
                     soundEngine.wrong();
@@ -648,7 +671,7 @@ export function MultiplayerRoom() {
                 });
               }}
             >
-              Verify &amp; Claim Win
+              {verifyingBoard ? <><span className="neon-spinner" /> Verifying...</> : 'Verify & Claim Win'}
             </button>
           </div>
         </div>
