@@ -1,0 +1,192 @@
+class NeonSoundEngine {
+  private ctx: AudioContext | null = null;
+  private sfxEnabled = true;
+  private musicEnabled = false;
+  private musicInterval: number | null = null;
+
+  private ensureCtx(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  setSfxEnabled(val: boolean) {
+    this.sfxEnabled = val;
+  }
+
+  isSfxEnabled() {
+    return this.sfxEnabled;
+  }
+
+  isMusicEnabled() {
+    return this.musicEnabled;
+  }
+
+  /**
+   * 2-Voice Upbeat Neon Arcade Synth Loop (Bassline + Sparkle Arpeggio)
+   */
+  toggleMusic(): boolean {
+    this.musicEnabled = !this.musicEnabled;
+    if (this.musicEnabled) {
+      const bass = [110, 110, 130.81, 146.83, 164.81, 146.83, 130.81, 98];
+      const arp = [440, 523.25, 659.25, 587.33, 659.25, 783.99, 659.25, 523.25];
+      let step = 0;
+      this.musicInterval = window.setInterval(() => {
+        const ctx = this.ensureCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Warm triangle bass
+        const bOsc = ctx.createOscillator();
+        const bGain = ctx.createGain();
+        bOsc.type = 'triangle';
+        bOsc.frequency.setValueAtTime(bass[step % bass.length], now);
+        bGain.gain.setValueAtTime(0.032, now);
+        bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        bOsc.connect(bGain);
+        bGain.connect(ctx.destination);
+        bOsc.start(now);
+        bOsc.stop(now + 0.34);
+
+        // Soft sine neon arpeggio
+        const aOsc = ctx.createOscillator();
+        const aGain = ctx.createGain();
+        aOsc.type = 'sine';
+        aOsc.frequency.setValueAtTime(arp[step % arp.length], now + 0.04);
+        aGain.gain.setValueAtTime(0.018, now + 0.04);
+        aGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        aOsc.connect(aGain);
+        aGain.connect(ctx.destination);
+        aOsc.start(now + 0.04);
+        aOsc.stop(now + 0.28);
+
+        step++;
+      }, 320);
+    } else if (this.musicInterval !== null) {
+      clearInterval(this.musicInterval);
+      this.musicInterval = null;
+    }
+    return this.musicEnabled;
+  }
+
+  playTone(freq: number, duration = 0.12, type: OscillatorType = 'sine', volume = 0.08, delayMs = 0) {
+    if (!this.sfxEnabled) return;
+    const trigger = () => {
+      const ctx = this.ensureCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.01);
+    };
+    if (delayMs > 0) setTimeout(trigger, delayMs);
+    else trigger();
+  }
+
+  click() {
+    this.playTone(680, 0.055, 'triangle', 0.06);
+  }
+
+  /** Metallic coin spend sound (hints, lobby entry, conversions) */
+  coinUse() {
+    this.playTone(987.77, 0.08, 'sine', 0.09, 0);
+    this.playTone(1318.51, 0.16, 'triangle', 0.08, 65);
+  }
+
+  /** Sparkling coin cascade when earning or depositing coins */
+  coinEarn() {
+    [880, 1046.5, 1318.51, 1567.98].forEach((f, i) => {
+      this.playTone(f, 0.14, 'triangle', 0.09, i * 60);
+    });
+  }
+
+  /** Crystalline diamond chime for Gems (refill play chance / gem store) */
+  gemUse() {
+    this.playTone(1174.66, 0.1, 'sine', 0.09, 0);
+    this.playTone(1567.98, 0.12, 'sine', 0.09, 70);
+    this.playTone(2093.0, 0.22, 'triangle', 0.08, 140);
+  }
+
+  correct() {
+    this.playTone(523.25, 0.11, 'sine', 0.09, 0);
+    this.playTone(659.25, 0.13, 'sine', 0.09, 80);
+    this.playTone(783.99, 0.2, 'triangle', 0.1, 160);
+  }
+
+  wrong() {
+    this.playTone(210, 0.16, 'sawtooth', 0.07, 0);
+    this.playTone(155, 0.22, 'sawtooth', 0.07, 105);
+  }
+
+  /** Gentle descending melody on defeat / time up / lobby cancel */
+  loss() {
+    this.playTone(392.0, 0.18, 'triangle', 0.08, 0);
+    this.playTone(349.23, 0.18, 'triangle', 0.08, 170);
+    this.playTone(293.66, 0.22, 'triangle', 0.08, 340);
+    this.playTone(261.63, 0.36, 'sine', 0.08, 520);
+  }
+
+  countdown() {
+    this.playTone(480, 0.09, 'square', 0.05);
+  }
+
+  /** Celebratory confetti cannon pop + sparkle burst for Winner Popup Blast */
+  blast() {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Short filtered noise burst (confetti cannon pop)
+    const bufferSize = Math.floor(ctx.sampleRate * 0.18);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1200, now);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+
+    // Ascending sparkle shimmer
+    [784, 1046.5, 1318.5, 1568, 2093].forEach((f, idx) => {
+      this.playTone(f, 0.16, 'sine', 0.07, 60 + idx * 55);
+    });
+  }
+
+  /** Triumphant 6-note Victory Fanfare */
+  victory() {
+    const fanfare = [
+      { f: 523.25, d: 0.14, t: 0 },
+      { f: 659.25, d: 0.14, t: 110 },
+      { f: 783.99, d: 0.16, t: 220 },
+      { f: 1046.5, d: 0.22, t: 340 },
+      { f: 783.99, d: 0.14, t: 500 },
+      { f: 1046.5, d: 0.42, t: 620 },
+    ];
+    fanfare.forEach((n) => this.playTone(n.f, n.d, 'triangle', 0.11, n.t));
+  }
+}
+
+export const soundEngine = new NeonSoundEngine();

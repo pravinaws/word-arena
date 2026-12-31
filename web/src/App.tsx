@@ -1,0 +1,252 @@
+import React, { useState } from 'react';
+import {
+  Coins,
+  Crown,
+  Gamepad2,
+  Gem,
+  Gift,
+  Home,
+  LayoutGrid,
+  LogOut,
+  Music,
+  Shield,
+  Smartphone,
+  Sparkles,
+  Trophy,
+  Users,
+  Volume2,
+  VolumeX,
+  Zap,
+} from 'lucide-react';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthPage } from './pages/AuthPage';
+import { HomeDashboard } from './pages/HomeDashboard';
+import { GamesCatalogPage } from './pages/GamesCatalogPage';
+import { PictureCrosswordPage } from './pages/PictureCrosswordPage';
+import { PuzzleGame } from './pages/PuzzleGame';
+import { MultiplayerRoom } from './pages/MultiplayerRoom';
+import { RewardsReferral } from './pages/RewardsReferral';
+import { LeaderboardPage } from './pages/LeaderboardPage';
+import { AdminDashboard } from './pages/AdminDashboard';
+import { KotlinPreviewPage } from './pages/KotlinPreviewPage';
+import { CurrencyPopup } from './components/CurrencyPopup';
+import { soundEngine } from './lib/sound';
+
+function ArenaAppShell() {
+  const { user, loading, logout } = useAuth();
+  const initialPreview =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('preview') === 'kotlin';
+  const [tab, setTab] = useState(initialPreview ? 'kotlin' : 'home');
+  const [sfx, setSfx] = useState(true);
+  const [music, setMusic] = useState(false);
+  const [currencyPopup, setCurrencyPopup] = useState<'coins' | 'gems' | null>(null);
+
+  if (loading) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="font-display text-cyan">LOADING WORD RUSH ARENA...</div>
+      </div>
+    );
+  }
+
+  if (initialPreview) {
+    return (
+      <div className="layout-shell">
+        <KotlinPreviewPage />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthPage />;
+  }
+
+  if (user.mustChangePassword) {
+    return (
+      <div className="layout-shell" style={{ maxWidth: 460, paddingTop: 60 }}>
+        <div className="neon-card pulse-glow" style={{ padding: 28 }}>
+          <h2 className="font-display text-cyan" style={{ fontSize: '1.3rem', marginBottom: 8 }}>
+            SET YOUR CUSTOM PASSWORD
+          </h2>
+          <p className="text-muted" style={{ fontSize: '0.86rem', marginBottom: 16 }}>
+            You signed in with a temporary password. Set a new custom password to continue playing.
+          </p>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const fd = new FormData(e.currentTarget);
+              const np = String(fd.get('newPassword') || '');
+              const cp = String(fd.get('confirmPassword') || '');
+              if (np.length < 6 || np !== cp) {
+                alert('Passwords must match and be at least 6 characters.');
+                return;
+              }
+              const { apiRequest } = await import('./lib/api');
+              await apiRequest('/auth/update-password', {
+                method: 'POST',
+                body: JSON.stringify({ newPassword: np }),
+              });
+              window.location.reload();
+            }}
+            style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+          >
+            <input name="newPassword" type="password" className="neon-input" placeholder="New Custom Password (min 6 chars)" required />
+            <input name="confirmPassword" type="password" className="neon-input" placeholder="Confirm Custom Password" required />
+            <button type="submit" className="btn-neon btn-magenta">Update Password &amp; Continue →</button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  const navItems = [
+    { id: 'home', label: 'Home', icon: Home },
+    { id: 'multiplayer', label: 'Lobby', icon: Users },
+    { id: 'rewards', label: 'Wallet', icon: Gift },
+    { id: 'crossword', label: 'Crossword', icon: Sparkles },
+    { id: 'leaderboard', label: 'Ranks', icon: Trophy },
+    { id: 'kotlin', label: 'Android UI', icon: Smartphone },
+  ];
+  if (user.role === 'admin' || user.role === 'moderator') {
+    navItems.push({ id: 'admin', label: 'Admin', icon: Shield });
+  }
+
+  const xpPct = Math.min(100, Math.round(((user.xp % 300) / 300) * 100));
+
+  return (
+    <div className="layout-shell">
+      <CurrencyPopup
+        kind={currencyPopup}
+        onClose={() => setCurrencyPopup(null)}
+        onOpenWallet={() => setTab('rewards')}
+      />
+
+      {/* Floating Transparent 2027 AAA Single-Row Gaming Header */}
+      <header
+        className="nav-bar"
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 30,
+          background: 'transparent',
+          border: 'none',
+          boxShadow: 'none',
+          padding: '8px 4px 10px',
+          pointerEvents: 'none',
+        }}
+      >
+        {/* Left: Compact Avatar + very small username + small Level • Trophies */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', flexShrink: 0, pointerEvents: 'auto' }} onClick={() => setTab('home')}>
+          <div
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 11,
+              background: 'linear-gradient(135deg, #36E5FF, #773BFF)',
+              border: '1.5px solid #FFCA57',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontWeight: 900,
+              fontSize: '0.9rem',
+              color: '#090B1A',
+            }}
+          >
+            {user.displayName.slice(0, 1).toUpperCase()}
+          </div>
+          <div style={{ lineHeight: 1.15 }}>
+            <div style={{ fontWeight: 700, fontSize: '0.72rem', color: '#F2F6FF', whiteSpace: 'nowrap' }}>
+              {user.username || user.displayName}
+            </div>
+            <div style={{ fontSize: '0.62rem', color: '#98A7CD', marginTop: 1, whiteSpace: 'nowrap' }}>
+              Level {user.level} • 🏆 {user.trophies ?? 0}
+            </div>
+            <div style={{ width: 62, height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.12)', marginTop: 3, overflow: 'hidden' }}>
+              <div style={{ width: `${xpPct}%`, height: '100%', background: 'linear-gradient(90deg, #36E5FF, #FFCA57)' }} />
+            </div>
+          </div>
+        </div>
+
+        {/* Center Single-Row Navigation */}
+        <nav style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: 5, flexShrink: 0, pointerEvents: 'auto' }}>
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                className={active ? 'btn-neon' : 'btn-ghost'}
+                style={{ padding: '6px 10px', fontSize: '0.74rem', whiteSpace: 'nowrap', gap: 5 }}
+                onClick={() => {
+                  soundEngine.click();
+                  setTab(item.id);
+                }}
+              >
+                <Icon size={13} /> {item.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Right Compact Currency HUD Pills */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap', flexShrink: 0, pointerEvents: 'auto' }}>
+          <button type="button" className="hud-currency-pill text-gold" style={{ fontSize: '0.75rem', padding: '3px 5px 3px 8px' }} onClick={() => setCurrencyPopup('coins')}>
+            <Coins size={13} /> {user.coinBalance.toLocaleString()}
+            <span className="hud-plus-btn" style={{ width: 17, height: 17, fontSize: '0.75rem' }}>+</span>
+          </button>
+          <button type="button" className="hud-currency-pill text-cyan" style={{ fontSize: '0.75rem', padding: '3px 5px 3px 8px' }} onClick={() => setCurrencyPopup('gems')}>
+            <Gem size={13} /> {(user.gemBalance ?? 50).toLocaleString()}
+            <span className="hud-plus-btn" style={{ width: 17, height: 17, fontSize: '0.75rem' }}>+</span>
+          </button>
+          <button type="button" className="hud-currency-pill text-green" style={{ fontSize: '0.75rem', padding: '3px 7px' }} onClick={() => setTab('rewards')} title="Daily Lives">
+            <Zap size={13} /> {user.playChances ?? 5}
+          </button>
+          <button
+            className="btn-ghost"
+            title="Toggle SFX"
+            style={{ padding: 6 }}
+            onClick={() => {
+              const next = !sfx;
+              setSfx(next);
+              soundEngine.setSfxEnabled(next);
+            }}
+          >
+            {sfx ? <Volume2 size={14} className="text-cyan" /> : <VolumeX size={14} />}
+          </button>
+          <button
+            className="btn-ghost"
+            title="Toggle Music"
+            style={{ padding: 6, borderColor: music ? 'var(--neon-purple)' : undefined }}
+            onClick={() => setMusic(soundEngine.toggleMusic())}
+          >
+            <Music size={14} className={music ? 'text-purple' : ''} />
+          </button>
+          <button className="btn-ghost" title="Logout" style={{ padding: 6 }} onClick={logout}>
+            <LogOut size={14} />
+          </button>
+        </div>
+      </header>
+
+      <main>
+        {tab === 'home' && <HomeDashboard onNavigate={setTab} />}
+        {tab === 'crossword' && <PictureCrosswordPage />}
+        {tab === 'games' && <GamesCatalogPage onNavigate={setTab} />}
+        {tab === 'multiplayer' && <MultiplayerRoom />}
+        {tab === 'puzzle' && <PuzzleGame />}
+        {tab === 'leaderboard' && <LeaderboardPage />}
+        {tab === 'rewards' && <RewardsReferral />}
+        {tab === 'kotlin' && <KotlinPreviewPage />}
+        {tab === 'admin' && <AdminDashboard />}
+      </main>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <ArenaAppShell />
+    </AuthProvider>
+  );
+}

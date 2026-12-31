@@ -1,0 +1,2631 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ArrowLeftRight,
+  Bell,
+  Check,
+  CheckCircle2,
+  Code2,
+  Coins,
+  Copy,
+  Crown,
+  Eye,
+  EyeOff,
+  Gem,
+  LogOut,
+  Music,
+  PlusCircle,
+  Radio,
+  RotateCcw,
+  Settings,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  User,
+  Volume2,
+  VolumeX,
+  Wallet,
+  Wifi,
+  Zap,
+} from 'lucide-react';
+import { apiRequest } from '../lib/api';
+import { getArenaSocket } from '../lib/socket';
+import { soundEngine } from '../lib/sound';
+import { useAuth } from '../context/AuthContext';
+import { WinnerPopup, WinnerPopupData } from '../components/WinnerPopup';
+import { LevelChainGrid } from '../components/LevelChainGrid';
+import { RazorpayCheckoutModal, RazorpayOrderData } from '../components/RazorpayCheckoutModal';
+import { NoPlayChanceModal } from '../components/NoPlayChanceModal';
+
+type MobileTab = 'home' | 'arena' | 'puzzle' | 'ranks' | 'wallet' | 'settings';
+
+interface LocalAndroidNotif {
+  id: string;
+  channel: 'Matches' | 'Rewards' | 'Referrals';
+  title: string;
+  body: string;
+  time: string;
+  unread: boolean;
+}
+
+const KOTLIN_SNIPPET = `@Composable
+fun WordRushRootFlow(isAlreadyLoggedIn: Boolean) {
+    var showSplash by remember { mutableStateOf(true) }
+    if (showSplash) {
+        // 3s Splash: Game Overview + Word Character Swapping + Loading Bar
+        WordRushSplashScreen(onFinished = { showSplash = false })
+    } else if (!isAlreadyLoggedIn) {
+        WordRushLoginScreen(onLoginSuccess = { ... })
+    } else {
+        // NotificationHelper.createGamingChannels() + POST_NOTIFICATIONS + DeviceConfigHelper
+        WordRushHomeScreen()
+    }
+}`;
+
+export function KotlinPreviewPage() {
+  const { user, loginSuccess, refreshUser, logout } = useAuth();
+
+  // 3-second animated splash state
+  const [showSplash, setShowSplash] = useState(true);
+  const [splashProgress, setSplashProgress] = useState(0);
+  const [splashLetters, setSplashLetters] = useState(['W', 'O', 'R', 'D', 'R', 'U', 'S', 'H']);
+  const [swapHighlight, setSwapHighlight] = useState<[number, number]>([0, 1]);
+
+  // Android Notification Center & Heads-Up Banner
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [headsUp, setHeadsUp] = useState<LocalAndroidNotif | null>(null);
+  const [notifications, setNotifications] = useState<LocalAndroidNotif[]>([
+    {
+      id: 'init-1',
+      channel: 'Rewards',
+      title: 'Daily 5 Free Lives Ready!',
+      body: 'Start at Level 1 Easy → reach Level 100 for Trophy #1.',
+      time: 'Just now',
+      unread: true,
+    },
+  ]);
+
+  // Android Mobile Configuration & Runtime Permissions
+  const [permissions, setPermissions] = useState({
+    notifications: true, // POST_NOTIFICATIONS (Android 13+)
+    vibration: true, // VIBRATE
+    audio: true, // Audio focus
+    networkSync: true, // ACCESS_NETWORK_STATE
+  });
+
+  // Auth form state inside phone frame (Simple Gaming Login Default + Bottom Register + Forgot Password)
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot'>('login');
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmRegPass, setConfirmRegPass] = useState('');
+  const [showPass, setShowPass] = useState(false);
+  const [referralCode, setReferralCode] = useState('');
+  const [forgotResult, setForgotResult] = useState<any>(null);
+  const [newCustomPass, setNewCustomPass] = useState('');
+  const [confirmCustomPass, setConfirmCustomPass] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  // Authenticated Android app state
+  const [tab, setTab] = useState<MobileTab>('home');
+  const [androidGameMode, setAndroidGameMode] = useState<'catalog' | 'crossword' | 'stage' | 'daily' | 'chain' | 'missing'>('crossword');
+  const [roomCode, setRoomCode] = useState('');
+  const [lobbyMode, setLobbyMode] = useState<'multiplayer' | '1v1'>('multiplayer');
+  const [lobbyDifficulty, setLobbyDifficulty] = useState<'soft' | 'easy' | 'hard'>('easy');
+  const [lobbyFee, setLobbyFee] = useState<number>(100);
+  const [openLobbies, setOpenLobbies] = useState<any[]>([]);
+  const [activeLobby, setActiveLobby] = useState<any>(null);
+  const [lobbyPlayers, setLobbyPlayers] = useState<any[]>([]);
+  const [lobbyReadyIds, setLobbyReadyIds] = useState<string[]>([]);
+  const [lobbyWaitSec, setLobbyWaitSec] = useState<number | null>(null);
+  const [status, setStatus] = useState('Connected • Live');
+
+  // Home live widgets inside Android frame
+  const [stageMap, setStageMap] = useState<any>(null);
+  const [stagePuzzle, setStagePuzzle] = useState<any>(null);
+  const [stageSelected, setStageSelected] = useState<number[]>([]);
+  const [recentWinners, setRecentWinners] = useState<any[]>([]);
+  const [leaderboardEntries, setLeaderboardEntries] = useState<any[]>([]);
+  const [networkRooms, setNetworkRooms] = useState<any>(null);
+
+  // Android Picture Crossword state
+  const [cwLevel, setCwLevel] = useState(1);
+  const [cwBoard, setCwBoard] = useState<any>(null);
+  const [cwEntries, setCwEntries] = useState<Record<string, string>>({});
+  const [cwSelectedCell, setCwSelectedCell] = useState<{ row: number; col: number } | null>(null);
+  const [cwSelectedWordId, setCwSelectedWordId] = useState<string | null>(null);
+  const [cwCorrectWords, setCwCorrectWords] = useState<string[]>([]);
+  const [cwHintText, setCwHintText] = useState('');
+
+  // Android Word Chain & Missing Letter mini-games
+  const [chainWords, setChainWords] = useState<string[]>(['NEON']);
+  const [chainInput, setChainInput] = useState('');
+  const [missingIdx, setMissingIdx] = useState(0);
+  const [missingScore, setMissingScore] = useState(0);
+
+  // Puzzle / Stage state
+  const [daily, setDaily] = useState<any>(null);
+  const [selectedIdx, setSelectedIdx] = useState<number[]>([]);
+  const [winnerPopup, setWinnerPopup] = useState<WinnerPopupData | null>(null);
+  const [noChanceOpen, setNoChanceOpen] = useState(false);
+
+  // Wallet state
+  const [wallet, setWallet] = useState<any>(null);
+  const [txs, setTxs] = useState<any[]>([]);
+  const [units, setUnits] = useState(1);
+  const [rzpOrder, setRzpOrder] = useState<RazorpayOrderData | null>(null);
+  const [customInr, setCustomInr] = useState(100);
+  const [withdrawCoins, setWithdrawCoins] = useState(5000);
+  const [payoutUpi, setPayoutUpi] = useState('player@upi');
+
+  // Settings state
+  const [displayName, setDisplayName] = useState('');
+  const [sfx, setSfx] = useState(soundEngine.isSfxEnabled());
+  const [music, setMusic] = useState(soundEngine.isMusicEnabled());
+  const [copied, setCopied] = useState(false);
+
+  // Run 3-second splash with live character swapping + loading bar
+  useEffect(() => {
+    if (!showSplash) return;
+    setSplashProgress(0);
+    setSplashLetters(['W', 'O', 'R', 'D', 'R', 'U', 'S', 'H']);
+    let tick = 0;
+    const totalTicks = 10; // 10 * 300ms = 3000ms (3 seconds)
+    const interval = window.setInterval(() => {
+      tick += 1;
+      setSplashProgress(Math.min(100, Math.round((tick / totalTicks) * 100)));
+      setSplashLetters((prev) => {
+        const next = [...prev];
+        const a = tick % 4;
+        const b = (a + 1) % 4;
+        const c = 4 + (tick % 4);
+        const d = 4 + ((tick + 1) % 4);
+        [next[a], next[b]] = [next[b], next[a]];
+        [next[c], next[d]] = [next[d], next[c]];
+        setSwapHighlight([a, c]);
+        return next;
+      });
+      if (tick >= totalTicks) {
+        clearInterval(interval);
+        setShowSplash(false);
+      }
+    }, 300);
+    return () => clearInterval(interval);
+  }, [showSplash]);
+
+  const pushAndroidNotification = (
+    channel: 'Matches' | 'Rewards' | 'Referrals',
+    title: string,
+    body: string,
+  ) => {
+    if (!permissions.notifications) return;
+    const item: LocalAndroidNotif = {
+      id: `${Date.now()}-${Math.random()}`,
+      channel,
+      title,
+      body,
+      time: 'Now',
+      unread: true,
+    };
+    setNotifications((prev) => [item, ...prev].slice(0, 12));
+    setHeadsUp(item);
+    setTimeout(() => {
+      setHeadsUp((curr) => (curr?.id === item.id ? null : curr));
+    }, 3200);
+  };
+
+  const loadAndroidCrossword = async (lvl: number) => {
+    try {
+      const b = await apiRequest(`/crossword/level/${lvl}`);
+      setCwBoard(b);
+      setCwLevel(b.levelNumber);
+      setCwEntries({});
+      setCwCorrectWords([]);
+      setCwHintText('');
+      if (b.words?.[0]) {
+        setCwSelectedWordId(b.words[0].id);
+        setCwSelectedCell({ row: b.words[0].startRow, col: b.words[0].startCol });
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const loadAuthenticatedData = async () => {
+    try {
+      const [d, w, t, serverNotifs, sm, sp, rw, nr, lb, ol] = await Promise.all([
+        apiRequest('/puzzles/daily'),
+        apiRequest('/wallet'),
+        apiRequest('/wallet/transactions'),
+        apiRequest('/notifications'),
+        apiRequest('/stages/map'),
+        apiRequest('/stages/current'),
+        apiRequest('/leaderboard/recent-winners'),
+        apiRequest('/referrals/rooms'),
+        apiRequest('/leaderboard/daily'),
+        apiRequest('/matches'),
+      ]);
+      setDaily(d);
+      setWallet(w);
+      setTxs(t);
+      setStageMap(sm);
+      setStagePuzzle(sp);
+      setRecentWinners(rw?.winners || []);
+      setNetworkRooms(nr);
+      setLeaderboardEntries(lb?.entries || []);
+      setOpenLobbies(ol || []);
+      if (!cwBoard) {
+        loadAndroidCrossword(1);
+      }
+      if (Array.isArray(serverNotifs) && serverNotifs.length > 0) {
+        setNotifications(
+          serverNotifs.map((n: any) => ({
+            id: n.id,
+            channel: 'Rewards' as const,
+            title: n.title,
+            body: n.body,
+            time: new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            unread: !n.isRead,
+          })),
+        );
+      }
+    } catch {
+      // ignore if session expired
+    }
+  };
+
+  useEffect(() => {
+    if (user) {
+      setDisplayName(user.displayName);
+      loadAuthenticatedData();
+    } else {
+      setDaily(null);
+      setWallet(null);
+      setTxs([]);
+    }
+  }, [user?.id]);
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setForgotResult(null);
+    setBusy(true);
+    try {
+      const res = await apiRequest('/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      });
+      soundEngine.correct();
+      setForgotResult(res);
+    } catch (err: any) {
+      soundEngine.wrong();
+      setAuthError(err.message || 'Email validation failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUpdateCustomPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    if (newCustomPass.length < 6) {
+      setAuthError('Custom password must be at least 6 characters');
+      return;
+    }
+    if (newCustomPass !== confirmCustomPass) {
+      setAuthError('Passwords do not match');
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiRequest('/auth/update-password', {
+        method: 'POST',
+        body: JSON.stringify({ newPassword: newCustomPass }),
+      });
+      soundEngine.correct();
+      setNewCustomPass('');
+      setConfirmCustomPass('');
+      await refreshUser();
+      setStatus('Custom password updated! Welcome back to Word Rush Arena.');
+      pushAndroidNotification('Rewards', 'Password Updated', 'Your custom password is active. Continue playing!');
+    } catch (err: any) {
+      soundEngine.wrong();
+      setAuthError(err.message || 'Could not update password');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    if (authMode === 'register') {
+      if (password.length < 6) {
+        setAuthError('Password must be at least 6 characters');
+        return;
+      }
+      if (password !== confirmRegPass) {
+        setAuthError('Passwords do not match');
+        return;
+      }
+    }
+    setBusy(true);
+    try {
+      const payload =
+        authMode === 'login'
+          ? { emailOrUsername: email, password }
+          : {
+              username,
+              email,
+              password,
+              referralCode: referralCode.trim() || undefined,
+            };
+      const res = await apiRequest(`/auth/${authMode}`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      soundEngine.correct();
+      loginSuccess(res.accessToken, res.user);
+      setStatus(`Signed in as PRO Player (${res.user.displayName})`);
+      pushAndroidNotification('Rewards', 'Welcome, Pro Player!', `${res.user.coinBalance} Coins & ${res.user.playChances ?? 5} Daily Lives ready.`);
+    } catch (err: any) {
+      soundEngine.wrong();
+      setAuthError(err.message || 'Authentication failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runWalletAction = async (
+    fn: () => Promise<{ msg: string; channel?: 'Matches' | 'Rewards' | 'Referrals'; title?: string }>,
+  ) => {
+    setBusy(true);
+    try {
+      const out = await fn();
+      soundEngine.correct();
+      setStatus(out.msg);
+      if (out.title) {
+        pushAndroidNotification(out.channel || 'Rewards', out.title, out.msg);
+      }
+      await refreshUser();
+      await loadAuthenticatedData();
+    } catch (err: any) {
+      soundEngine.wrong();
+      const msg = err.message || 'Action failed';
+      setStatus(msg);
+      if (/play chance/i.test(msg)) setNoChanceOpen(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Socket.IO live sync for Android Lobby (30s timer, auto-refund, ready state, players)
+  useEffect(() => {
+    if (!user) return;
+    const socket = getArenaSocket();
+    const onUpdated = (p: any) => {
+      if (p.match) setActiveLobby(p.match);
+      if (p.players) setLobbyPlayers(p.players);
+      if (p.readyUserIds) setLobbyReadyIds(p.readyUserIds);
+      if (typeof p.lobbySecondsLeft === 'number') setLobbyWaitSec(p.lobbySecondsLeft);
+    };
+    const onState = (p: any) => {
+      if (p.readyUserIds) setLobbyReadyIds(p.readyUserIds);
+    };
+    const onTimer = (p: { secondsLeft: number }) => setLobbyWaitSec(p.secondsLeft);
+    const onCancelled = (p: { reason: string; refundedCoins: number }) => {
+      soundEngine.loss();
+      setActiveLobby(null);
+      setLobbyWaitSec(null);
+      setStatus(`Cancelled • Refunded ${p.refundedCoins}C`);
+      refreshUser();
+      apiRequest('/matches').then(setOpenLobbies).catch(() => {});
+    };
+    socket.on('room:updated', onUpdated);
+    socket.on('room:state', onState);
+    socket.on('lobby:timer', onTimer);
+    socket.on('lobby:cancelled', onCancelled);
+    return () => {
+      socket.off('room:updated', onUpdated);
+      socket.off('room:state', onState);
+      socket.off('lobby:timer', onTimer);
+      socket.off('lobby:cancelled', onCancelled);
+    };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (lobbyWaitSec === null || lobbyWaitSec <= 0) return;
+    const t = setInterval(() => setLobbyWaitSec((s) => (s !== null ? Math.max(0, s - 1) : null)), 1000);
+    return () => clearInterval(t);
+  }, [lobbyWaitSec !== null]);
+
+  const createAndroidLobby = () => {
+    const socket = getArenaSocket();
+    socket.emit(
+      'room:create',
+      {
+        matchMode: lobbyMode,
+        difficulty: lobbyDifficulty,
+        maxPlayers: lobbyMode === '1v1' ? 2 : 10,
+        totalRounds: 5,
+        entryFeeCoins: lobbyFee,
+      },
+      (res: any) => {
+        if (!res?.ok) {
+          soundEngine.wrong();
+          setStatus(res?.error || 'Could not create lobby');
+          return;
+        }
+        soundEngine.correct();
+        setActiveLobby(res.match);
+        setLobbyPlayers(res.players || []);
+        setLobbyReadyIds(res.readyUserIds || []);
+        setLobbyWaitSec(res.lobbySecondsLeft ?? 30);
+        setRoomCode(res.match.roomCode);
+        setStatus(`Room ${res.match.roomCode} live • 30s wait`);
+        refreshUser();
+      },
+    );
+  };
+
+  const joinAndroidLobby = (codeOverride?: string) => {
+    const target = (codeOverride || roomCode).trim().toUpperCase();
+    if (!target) return;
+    const socket = getArenaSocket();
+    socket.emit('room:join', { roomCode: target }, (res: any) => {
+      if (!res?.ok) {
+        soundEngine.wrong();
+        setStatus(res?.error || 'Room not found');
+        return;
+      }
+      soundEngine.correct();
+      setActiveLobby(res.match);
+      setLobbyPlayers(res.players || []);
+      setLobbyReadyIds(res.readyUserIds || []);
+      if (typeof res.lobbySecondsLeft === 'number') setLobbyWaitSec(res.lobbySecondsLeft);
+      setRoomCode(res.match.roomCode);
+      setStatus(`Joined ${res.match.roomCode}`);
+      refreshUser();
+    });
+  };
+
+  const leaveAndroidLobby = () => {
+    if (!activeLobby) return;
+    const socket = getArenaSocket();
+    socket.emit('room:leave', { roomCode: activeLobby.roomCode }, () => {
+      setActiveLobby(null);
+      setLobbyPlayers([]);
+      setLobbyWaitSec(null);
+      setStatus('Left lobby (entry forfeited)');
+      apiRequest('/matches').then(setOpenLobbies).catch(() => {});
+    });
+  };
+
+  const shareAndroidWhatsApp = (code: string, fee: number, pot: number) => {
+    const msg = encodeURIComponent(`🎮 Word Rush Arena\n🔑 Room: ${code}\n🪙 Entry: ${fee}C | Pot: ${pot}C (70% Win)\n👉 ${window.location.origin}/?room=${code}`);
+    window.open(`https://wa.me/?text=${msg}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleCreateOrJoin = () => (roomCode.trim() ? joinAndroidLobby() : createAndroidLobby());
+
+  const dailyLetters = daily ? daily.scrambled.split('') : [];
+  const builtWord = selectedIdx.map((i) => dailyLetters[i]).join('');
+
+  const handleSolveDaily = () =>
+    runWalletAction(async () => {
+      if (!daily || !builtWord) throw new Error('Tap the letters to form the word');
+      const res = await apiRequest(`/puzzles/${daily.id}/solve`, {
+        method: 'POST',
+        body: JSON.stringify({ answer: builtWord }),
+      });
+      if (!res.correct) throw new Error(res.message || 'Incorrect word, try again!');
+      setSelectedIdx([]);
+      setWinnerPopup({
+        winnerName: user?.displayName || 'Pro Player',
+        subtitle: `Solved Daily Surge (${res.word})!`,
+        coinsAwarded: res.coinsAwarded || 100,
+        gemsAwarded: 1,
+        xpAwarded: res.xpAwarded || 80,
+      });
+      return {
+        channel: 'Rewards',
+        title: 'Daily Surge Solved!',
+        msg: res.alreadyRewardedToday
+          ? `Solved ${res.word}! Daily bonus already claimed today.`
+          : `Solved ${res.word}! +${res.coinsAwarded} Coins & +${res.xpAwarded} XP`,
+      };
+    });
+
+  const handleSaveSettings = (e: React.FormEvent) => {
+    e.preventDefault();
+    runWalletAction(async () => {
+      await apiRequest('/users/me', {
+        method: 'PATCH',
+        body: JSON.stringify({ displayName, soundEnabled: sfx, musicEnabled: music }),
+      });
+      return {
+        channel: 'Rewards',
+        title: 'Settings Saved',
+        msg: 'Player profile & mobile permissions saved!',
+      };
+    });
+  };
+
+  const unreadCount = notifications.filter((n) => n.unread).length;
+
+  return (
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'minmax(350px, 410px) minmax(0, 1fr)',
+        gap: 26,
+        alignItems: 'start',
+      }}
+    >
+      <WinnerPopup data={winnerPopup} onClose={() => setWinnerPopup(null)} />
+      <NoPlayChanceModal
+        open={noChanceOpen}
+        onClose={() => setNoChanceOpen(false)}
+        onUnlocked={() => setStatus('+1 Play Chance unlocked (1 Gem)!')}
+        onOpenWallet={() => setTab('wallet')}
+      />
+      <RazorpayCheckoutModal
+        order={rzpOrder}
+        onClose={() => setRzpOrder(null)}
+        onSuccess={async (res) => {
+          setStatus(
+            `Razorpay ${res.paymentId} • ${
+              res.coinsCredited > 0 ? `+${res.coinsCredited} Coins` : `+${res.gemsCredited} Gems`
+            }`,
+          );
+          pushAndroidNotification(
+            'Rewards',
+            'Razorpay Payment Verified!',
+            res.coinsCredited > 0
+              ? `₹${res.amountInr} → +${res.coinsCredited} Coins credited.`
+              : `₹${res.amountInr} → +${res.gemsCredited} Gems credited.`,
+          );
+          await refreshUser();
+          await loadAuthenticatedData();
+        }}
+      />
+      {/* Android Pixel Device Body Frame */}
+      <div
+        style={{
+          margin: '0 auto',
+          width: 390,
+          maxWidth: '100%',
+          borderRadius: 46,
+          padding: 12,
+          background: 'linear-gradient(155deg, #25335c, #0a1024 60%, #1d1638)',
+          border: '3px solid rgba(0,245,255,0.55)',
+          boxShadow: '0 28px 70px rgba(0,0,0,0.72), 0 0 42px rgba(0,245,255,0.2)',
+        }}
+      >
+        <div
+          style={{
+            background: 'radial-gradient(circle at 20% 8%, rgba(119,59,255,0.28), transparent 45%), radial-gradient(circle at 85% 15%, rgba(54,229,255,0.2), transparent 45%), #090B1A',
+            borderRadius: 36,
+            height: 760,
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+            position: 'relative',
+          }}
+        >
+          {/* Android Heads-Up Gaming Notification Banner */}
+          {headsUp && !showSplash && (
+            <div
+              onClick={() => {
+                setHeadsUp(null);
+                setNotifOpen(true);
+              }}
+              style={{
+                position: 'absolute',
+                top: 40,
+                left: 12,
+                right: 12,
+                zIndex: 40,
+                padding: '10px 12px',
+                borderRadius: 16,
+                background: 'rgba(18, 26, 54, 0.96)',
+                border: '1px solid var(--neon-cyan)',
+                boxShadow: '0 12px 30px rgba(0,0,0,0.7)',
+                cursor: 'pointer',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: 'var(--neon-cyan)', marginBottom: 2 }}>
+                <span>WORD RUSH • {headsUp.channel.toUpperCase()}</span>
+                <span>{headsUp.time}</span>
+              </div>
+              <div style={{ fontWeight: 700, fontSize: '0.8rem', color: '#fff' }}>{headsUp.title}</div>
+              <div style={{ fontSize: '0.72rem', color: '#b7c7e8' }}>{headsUp.body}</div>
+            </div>
+          )}
+
+          {/* Android Pull-Down Notification Center Drawer */}
+          {notifOpen && !showSplash && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: 35,
+                background: 'rgba(6, 9, 20, 0.95)',
+                backdropFilter: 'blur(12px)',
+                padding: '16px 16px 20px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="font-display text-cyan" style={{ fontSize: '0.88rem' }}>
+                  ANDROID NOTIFICATION CENTER
+                </span>
+                <button
+                  className="btn-ghost"
+                  style={{ padding: '4px 10px', fontSize: '0.72rem' }}
+                  onClick={() => {
+                    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+                    setNotifOpen(false);
+                  }}
+                >
+                  Close
+                </button>
+              </div>
+              <div style={{ fontSize: '0.7rem', color: '#8ea2c9' }}>
+                Channels Active: <strong>Matches</strong> • <strong>Rewards &amp; Trophies</strong> • <strong>Referrals</strong>
+              </div>
+              <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {notifications.map((n) => (
+                  <div
+                    key={n.id}
+                    style={{
+                      padding: 12,
+                      borderRadius: 14,
+                      background: '#121A36',
+                      border: n.unread ? '1px solid var(--neon-cyan)' : '1px solid rgba(255,255,255,0.08)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: 'var(--neon-magenta)', marginBottom: 3 }}>
+                      <span>{n.channel}</span>
+                      <span className="text-muted">{n.time}</span>
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: '0.82rem' }}>{n.title}</div>
+                    <div className="text-muted" style={{ fontSize: '0.74rem', marginTop: 2 }}>{n.body}</div>
+                  </div>
+                ))}
+              </div>
+              <button
+                className="btn-neon btn-magenta"
+                style={{ fontSize: '0.76rem' }}
+                onClick={() =>
+                  pushAndroidNotification(
+                    'Matches',
+                    '1v1 Pro Duel Invite!',
+                    'Blaze Vector challenged you to a 100 Coin Word Rush duel!',
+                  )
+                }
+              >
+                Send Test Gaming Notification
+              </button>
+            </div>
+          )}
+
+          {/* Android System Status Bar */}
+          <div
+            style={{
+              padding: '12px 20px 8px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: '0.72rem',
+              color: '#93a3c7',
+              flexShrink: 0,
+            }}
+          >
+            <span>23:40</span>
+            <div style={{ width: 76, height: 16, borderRadius: 999, background: '#111830' }} />
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <Wifi size={11} className="text-green" /> 5G • 100%
+            </span>
+          </div>
+
+          {/* 0. 3-SECOND ANIMATED SPLASH SCREEN */}
+          {showSplash ? (
+            <div
+              style={{
+                flex: 1,
+                padding: '24px 22px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                alignItems: 'center',
+                textAlign: 'center',
+                gap: 18,
+              }}
+            >
+              <span
+                className="badge-pill"
+                style={{
+                  background: 'rgba(0,245,255,0.14)',
+                  color: 'var(--neon-cyan)',
+                  border: '1px solid rgba(0,245,255,0.45)',
+                }}
+              >
+                <Zap size={12} /> ANDROID KOTLIN EDITION
+              </span>
+
+              <div>
+                <h1 className="font-display" style={{ fontSize: '1.65rem', marginBottom: 6 }}>
+                  <span className="text-cyan">WORD RUSH</span>{' '}
+                  <span className="text-magenta">ARENA</span>
+                </h1>
+                <p className="text-muted" style={{ fontSize: '0.8rem', lineHeight: 1.5 }}>
+                  2–10 Player Real-Time Word Battles • 10,000 Progressive Levels • 1v1 Pro Duels • Trophies &amp; Gems
+                </p>
+              </div>
+
+              {/* Word Character Swapping Animation */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, margin: '10px 0' }}>
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+                  {splashLetters.slice(0, 4).map((ch, idx) => (
+                    <div
+                      key={`top-${idx}`}
+                      className="letter-tile"
+                      style={{
+                        width: 52,
+                        height: 54,
+                        fontSize: '1.35rem',
+                        transform: swapHighlight[0] === idx ? 'translateY(-6px) scale(1.08)' : 'none',
+                        borderColor: swapHighlight[0] === idx ? 'var(--neon-magenta)' : 'var(--neon-cyan)',
+                        transition: 'transform 0.22s ease, border-color 0.22s ease',
+                      }}
+                    >
+                      {ch}
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+                  {splashLetters.slice(4, 8).map((ch, idx) => (
+                    <div
+                      key={`bot-${idx}`}
+                      className="letter-tile"
+                      style={{
+                        width: 52,
+                        height: 54,
+                        fontSize: '1.35rem',
+                        transform: swapHighlight[1] === idx + 4 ? 'translateY(6px) scale(1.08)' : 'none',
+                        borderColor: swapHighlight[1] === idx + 4 ? 'var(--neon-gold)' : 'var(--neon-magenta)',
+                        transition: 'transform 0.22s ease, border-color 0.22s ease',
+                      }}
+                    >
+                      {ch}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Loading Game Screen Progress Bar */}
+              <div style={{ width: '100%', marginTop: 14 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', marginBottom: 6 }}>
+                  <span className="text-cyan" style={{ fontWeight: 700 }}>Loading Game...</span>
+                  <span className="text-gold" style={{ fontWeight: 700 }}>{splashProgress}%</span>
+                </div>
+                <div style={{ height: 9, borderRadius: 999, background: '#121A36', overflow: 'hidden', border: '1px solid rgba(0,245,255,0.3)' }}>
+                  <div
+                    style={{
+                      width: `${splashProgress}%`,
+                      height: '100%',
+                      background: 'linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta), var(--neon-gold))',
+                      transition: 'width 0.25s linear',
+                    }}
+                  />
+                </div>
+                <div className="text-muted" style={{ fontSize: '0.7rem', marginTop: 10 }}>
+                  {user ? 'Session detected → Launching Home Screen...' : 'Checking session → Opening Login Screen...'}
+                </div>
+              </div>
+            </div>
+          ) : !user ? (
+            /* 1. SIMPLE GAMING AUTH SCREEN (LOGIN DEFAULT + BOTTOM REGISTER + FORGOT PASSWORD) */
+            <div
+              style={{
+                flex: 1,
+                overflowY: 'auto',
+                padding: '16px 20px 24px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                gap: 14,
+              }}
+            >
+              <div style={{ textAlign: 'center', marginBottom: 4 }}>
+                <span
+                  className="badge-pill"
+                  style={{
+                    background: 'rgba(255,46,151,0.18)',
+                    color: '#ff8cc6',
+                    border: '1px solid rgba(255,46,151,0.5)',
+                    marginBottom: 8,
+                  }}
+                >
+                  <Crown size={12} className="text-gold" /> PRO PLAYER ARENA
+                </span>
+                <h2 className="font-display" style={{ fontSize: '1.35rem', marginBottom: 4 }}>
+                  <span className="text-cyan">WORD RUSH</span> <span className="text-magenta">ARENA</span>
+                </h2>
+                <p className="text-muted" style={{ fontSize: '0.76rem' }}>
+                  {authMode === 'login'
+                    ? 'Sign in with your Pro Player account to play'
+                    : authMode === 'register'
+                    ? 'Create your Pro account (+100 Coins & 5 Daily Lives)'
+                    : 'Enter your registered email to receive a 1-hour temporary password'}
+                </p>
+              </div>
+
+              {authMode === 'forgot' ? (
+                <form onSubmit={handleForgotSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <input
+                    id="android-forgot-email"
+                    name="email"
+                    type="email"
+                    className="neon-input"
+                    placeholder="Registered Email Address"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                  {authError && (
+                    <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,46,151,0.18)', color: '#ff99cc', fontSize: '0.78rem' }}>
+                      {authError}
+                    </div>
+                  )}
+                  <button type="submit" className="btn-neon btn-magenta" disabled={busy}>
+                    {busy ? 'Sending...' : 'Send Reset Link & 1-Hr Temp Password'}
+                  </button>
+
+                  {forgotResult && (
+                    <div
+                      style={{
+                        padding: 12,
+                        borderRadius: 12,
+                        background: 'rgba(34,243,163,0.1)',
+                        border: '1px solid var(--neon-green)',
+                        fontSize: '0.75rem',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 6,
+                      }}
+                    >
+                      <div className="text-green" style={{ fontWeight: 700 }}>{forgotResult.message}</div>
+                      <div>
+                        Temp Password (expires in 1 hr):{' '}
+                        <strong className="font-display text-gold">{forgotResult.devEmailPreview?.tempPassword}</strong>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-neon"
+                        style={{ padding: '7px 10px', fontSize: '0.74rem', marginTop: 4 }}
+                        onClick={() => {
+                          setPassword(forgotResult.devEmailPreview?.tempPassword || '');
+                          setAuthMode('login');
+                          setAuthError('');
+                        }}
+                      >
+                        Use Temp Password to Sign In →
+                      </button>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    style={{ marginTop: 6, fontSize: '0.78rem' }}
+                    onClick={() => {
+                      setAuthMode('login');
+                      setAuthError('');
+                      setForgotResult(null);
+                    }}
+                  >
+                    ← Back to Login
+                  </button>
+                </form>
+              ) : (
+                <>
+                  <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {authMode === 'register' && (
+                      <input
+                        id="android-username"
+                        name="username"
+                        className="neon-input"
+                        placeholder="Player Username"
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        required
+                      />
+                    )}
+                    <input
+                      id="android-email"
+                      name="email"
+                      className="neon-input"
+                      placeholder={authMode === 'login' ? 'Email or Username' : 'Email Address'}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                    />
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        id="android-password"
+                        name="password"
+                        type={showPass ? 'text' : 'password'}
+                        autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+                        className="neon-input"
+                        style={{ paddingRight: 42 }}
+                        placeholder={authMode === 'login' ? 'Password' : 'Password (min 6 chars)'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPass((v) => !v)}
+                        aria-label={showPass ? 'Hide password' : 'Show password'}
+                        style={{
+                          position: 'absolute',
+                          right: 10,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          background: 'transparent',
+                          border: 'none',
+                          color: 'var(--text-muted)',
+                          cursor: 'pointer',
+                          padding: 4,
+                        }}
+                      >
+                        {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                    {authMode === 'register' && (
+                      <input
+                        id="android-confirm-reg-password"
+                        name="confirmRegPassword"
+                        type={showPass ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        className="neon-input"
+                        placeholder="Confirm Password"
+                        value={confirmRegPass}
+                        onChange={(e) => setConfirmRegPass(e.target.value)}
+                        required
+                      />
+                    )}
+                    {authMode === 'register' && (
+                      <input
+                        id="android-referral"
+                        name="referralCode"
+                        className="neon-input"
+                        placeholder="Referral Code (Optional)"
+                        value={referralCode}
+                        onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                      />
+                    )}
+
+                    {authMode === 'login' && (
+                      <div style={{ textAlign: 'right' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthMode('forgot');
+                            setAuthError('');
+                            setForgotResult(null);
+                          }}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: 'var(--neon-cyan)',
+                            fontSize: '0.76rem',
+                            cursor: 'pointer',
+                            textDecoration: 'underline',
+                          }}
+                        >
+                          Forgot Password?
+                        </button>
+                      </div>
+                    )}
+
+                    {authError && (
+                      <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,46,151,0.18)', color: '#ff99cc', fontSize: '0.78rem' }}>
+                        {authError}
+                      </div>
+                    )}
+
+                    <button type="submit" className="btn-neon btn-magenta" disabled={busy}>
+                      <Sparkles size={15} /> {busy ? 'Please wait...' : authMode === 'login' ? 'Sign In & Play' : 'Register (+100 Coins)'}
+                    </button>
+                  </form>
+
+                  {/* Simple Bottom Switcher: Register button below Login */}
+                  <div
+                    style={{
+                      marginTop: 8,
+                      paddingTop: 14,
+                      borderTop: '1px solid rgba(255,255,255,0.1)',
+                      textAlign: 'center',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                    }}
+                  >
+                    <span className="text-muted" style={{ fontSize: '0.75rem' }}>
+                      {authMode === 'login' ? 'New to Word Rush Arena?' : 'Already have a Pro account?'}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      style={{ width: '100%', fontSize: '0.8rem' }}
+                      onClick={() => {
+                        setAuthMode(authMode === 'login' ? 'register' : 'login');
+                        setAuthError('');
+                      }}
+                    >
+                      {authMode === 'login' ? 'Register New Player Account' : 'Back to Sign In'}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          ) : user.mustChangePassword ? (
+            /* 1B. MANDATORY CUSTOM PASSWORD UPDATE AFTER TEMPORARY PASSWORD LOGIN */
+            <div
+              style={{
+                flex: 1,
+                padding: '20px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                gap: 14,
+              }}
+            >
+              <div style={{ textAlign: 'center' }}>
+                <span className="badge-pill" style={{ background: 'rgba(255,209,102,0.18)', color: 'var(--neon-gold)', marginBottom: 8 }}>
+                  TEMPORARY PASSWORD USED
+                </span>
+                <h3 className="font-display text-cyan" style={{ fontSize: '1.2rem', marginBottom: 6 }}>
+                  SET CUSTOM PASSWORD
+                </h3>
+                <p className="text-muted" style={{ fontSize: '0.78rem' }}>
+                  Update your temporary password with a custom password to continue playing.
+                </p>
+              </div>
+              <form onSubmit={handleUpdateCustomPassword} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    id="android-new-pass"
+                    name="newPassword"
+                    type={showPass ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    className="neon-input"
+                    style={{ paddingRight: 42 }}
+                    placeholder="New Custom Password (min 6 chars)"
+                    value={newCustomPass}
+                    onChange={(e) => setNewCustomPass(e.target.value)}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass((v) => !v)}
+                    aria-label={showPass ? 'Hide password' : 'Show password'}
+                    style={{
+                      position: 'absolute',
+                      right: 10,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'transparent',
+                      border: 'none',
+                      color: 'var(--text-muted)',
+                      cursor: 'pointer',
+                      padding: 4,
+                    }}
+                  >
+                    {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+                <input
+                  id="android-confirm-pass"
+                  name="confirmPassword"
+                  type={showPass ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  className="neon-input"
+                  placeholder="Confirm Custom Password"
+                  value={confirmCustomPass}
+                  onChange={(e) => setConfirmCustomPass(e.target.value)}
+                  required
+                />
+                {authError && (
+                  <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,46,151,0.18)', color: '#ff99cc', fontSize: '0.78rem' }}>
+                    {authError}
+                  </div>
+                )}
+                <button type="submit" className="btn-neon btn-magenta" disabled={busy}>
+                  {busy ? 'Updating...' : 'Update Password & Continue →'}
+                </button>
+              </form>
+            </div>
+          ) : (
+            /* 2. AUTHENTICATED ANDROID APP BODY — Full-Screen Scrollable UI + Floating Transparent HUD */
+            <div style={{ position: 'relative', flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+              {/* Floating Transparent 2027 AAA Top HUD (zero background hiding page on scroll) */}
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  zIndex: 20,
+                  padding: '4px 14px 6px',
+                  background: 'transparent',
+                  borderBottom: 'none',
+                  pointerEvents: 'none',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                  {/* Left: Avatar + very small username + small Level • Trophies */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer', pointerEvents: 'auto' }} onClick={() => setTab('settings')}>
+                    <div
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 10,
+                        background: 'linear-gradient(135deg, #36E5FF, #773BFF)',
+                        border: '1.5px solid #FFCA57',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontWeight: 900,
+                        color: '#090B1A',
+                        fontSize: '0.85rem',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {user.displayName.slice(0, 1).toUpperCase()}
+                    </div>
+                    <div style={{ lineHeight: 1.15, textShadow: '0 1px 6px rgba(0,0,0,0.85)' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.68rem', color: '#F2F6FF' }}>{user.username || user.displayName}</div>
+                      <div style={{ fontSize: '0.6rem', color: '#C5D3F0', marginTop: 1 }}>Level {user.level} • 🏆 {user.trophies ?? 0}</div>
+                      <div style={{ width: 56, height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.16)', marginTop: 3, overflow: 'hidden' }}>
+                        <div style={{ width: `${Math.min(100, Math.round(((user.xp % 300) / 300) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #FFCA57, #36E5FF)' }} />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right: Vertical stacked compact transparent HUD pills */}
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, pointerEvents: 'auto' }}>
+                    <button
+                      type="button"
+                      className="hud-currency-pill text-gold"
+                      style={{ padding: '2px 4px 2px 7px', fontSize: '0.66rem' }}
+                      onClick={() => setTab('wallet')}
+                    >
+                      <Coins size={10} /> {user.coinBalance}
+                      <span className="hud-plus-btn" style={{ width: 14, height: 14, fontSize: '0.66rem' }}>+</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="hud-currency-pill text-cyan"
+                      style={{ padding: '2px 4px 2px 7px', fontSize: '0.66rem' }}
+                      onClick={() => setTab('wallet')}
+                    >
+                      <Gem size={10} /> {user.gemBalance ?? 50}
+                      <span className="hud-plus-btn" style={{ width: 14, height: 14, fontSize: '0.66rem' }}>+</span>
+                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <button
+                        type="button"
+                        className="hud-currency-pill text-green"
+                        style={{ padding: '2px 6px', fontSize: '0.66rem' }}
+                        onClick={() => setTab('wallet')}
+                        title="Daily Lives"
+                      >
+                        <Zap size={10} /> {user.playChances ?? 5}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNotifOpen(true)}
+                        style={{
+                          position: 'relative',
+                          background: 'rgba(255,255,255,0.08)',
+                          backdropFilter: 'blur(8px)',
+                          border: '1px solid rgba(255,255,255,0.25)',
+                          borderRadius: 999,
+                          padding: '3px 6px',
+                          color: 'var(--neon-cyan)',
+                          cursor: 'pointer',
+                        }}
+                        title="Open Android Notification Center"
+                      >
+                        <Bell size={11} />
+                        {unreadCount > 0 && (
+                          <span
+                            style={{
+                              position: 'absolute',
+                              top: -4,
+                              right: -4,
+                              background: 'var(--neon-red)',
+                              color: '#fff',
+                              borderRadius: '50%',
+                              width: 13,
+                              height: 13,
+                              fontSize: '0.56rem',
+                              fontWeight: 800,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            {unreadCount}
+                          </span>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Full-Screen Scrollable Screen Body (scrolls freely behind transparent HUD) */}
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  overflowY: 'auto',
+                  padding: '78px 14px 78px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 14,
+                }}
+              >
+                <div
+                  style={{
+                    background: '#121A36',
+                    borderRadius: 12,
+                    padding: '9px 12px',
+                    color: '#FFD166',
+                    fontSize: '0.75rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    border: '1px solid rgba(255,209,102,0.22)',
+                  }}
+                >
+                  <CheckCircle2 size={14} style={{ flexShrink: 0 }} />
+                  <span>{status}</span>
+                </div>
+
+                {/* TAB 0: 2027 AAA HOME DASHBOARD (ALL GAMES & LIVE FEEDS INSIDE ANDROID) */}
+                {tab === 'home' && (
+                  <>
+                    {/* Season Hero Quest Banner */}
+                    <div
+                      style={{
+                        borderRadius: 18,
+                        padding: '15px 14px',
+                        background: 'linear-gradient(135deg, #252E6E, #5B21B6 55%, #1D4ED8)',
+                        border: '1.5px solid rgba(54,229,255,0.45)',
+                        boxShadow: '0 8px 22px rgba(91, 33, 182, 0.4)',
+                      }}
+                    >
+                      <div style={{ fontSize: '0.65rem', color: '#36E5FF', fontWeight: 800, letterSpacing: '0.08em' }}>
+                        STAGE {stageMap?.currentStage ?? user.currentStage ?? 1} / 10,000 • ● {stageMap?.livePlayersOnCurrentStep ?? 28} LIVE ON STEP
+                      </div>
+                      <div className="font-display" style={{ fontSize: '1.08rem', margin: '4px 0 8px', color: '#fff' }}>
+                        LEGENDARY WORD QUEST
+                      </div>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button
+                          className="btn-neon btn-gold"
+                          style={{ padding: '7px 12px', fontSize: '0.72rem' }}
+                          onClick={() => {
+                            setAndroidGameMode('stage');
+                            setTab('puzzle');
+                          }}
+                        >
+                          PLAY LVL {stageMap?.currentStage ?? 1} →
+                        </button>
+                        <button
+                          className="btn-neon"
+                          style={{ padding: '7px 10px', fontSize: '0.72rem' }}
+                          onClick={() => {
+                            setAndroidGameMode('crossword');
+                            setTab('puzzle');
+                          }}
+                        >
+                          🎨 Crossword
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 4 Unique Game Cards on Android Home (no Home/Wallet duplicates with footer) */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+                      <button
+                        type="button"
+                        className="game-tile-3d tile-gold"
+                        style={{ padding: '11px 10px' }}
+                        onClick={() => {
+                          soundEngine.click();
+                          setAndroidGameMode('crossword');
+                          setTab('puzzle');
+                        }}
+                      >
+                        <div style={{ fontSize: '1.25rem', marginBottom: 2 }}>🎨</div>
+                        <div className="font-display" style={{ fontSize: '0.78rem' }}>CROSSWORD</div>
+                        <div style={{ fontSize: '0.62rem', opacity: 0.88, fontWeight: 700 }}>Solo &amp; Live MP</div>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="game-tile-3d tile-purple"
+                        style={{ padding: '11px 10px' }}
+                        onClick={() => {
+                          soundEngine.click();
+                          setAndroidGameMode('catalog');
+                          setTab('puzzle');
+                        }}
+                      >
+                        <div style={{ fontSize: '1.25rem', marginBottom: 2 }}>🎮</div>
+                        <div className="font-display" style={{ fontSize: '0.76rem' }}>ALL 10 GAMES</div>
+                        <div style={{ fontSize: '0.62rem', opacity: 0.92 }}>Chain • Rush • More</div>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="game-tile-3d tile-blue"
+                        style={{ padding: '11px 10px' }}
+                        onClick={() => {
+                          soundEngine.click();
+                          setTab('arena');
+                        }}
+                      >
+                        <div style={{ fontSize: '1.25rem', marginBottom: 2 }}>👑</div>
+                        <div className="font-display" style={{ fontSize: '0.78rem' }}>ARENA LOBBY</div>
+                        <div style={{ fontSize: '0.62rem', opacity: 0.92 }}>3–10 &amp; 1v1 Matches</div>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="game-tile-3d tile-green"
+                        style={{ padding: '11px 10px' }}
+                        onClick={() => {
+                          soundEngine.click();
+                          setTab('ranks');
+                        }}
+                      >
+                        <div style={{ fontSize: '1.25rem', marginBottom: 2 }}>🏆</div>
+                        <div className="font-display" style={{ fontSize: '0.78rem' }}>DAILY RANKS</div>
+                        <div style={{ fontSize: '0.62rem', opacity: 0.88, fontWeight: 700 }}>Live Leaderboard</div>
+                      </button>
+                    </div>
+
+                    {/* Shared 3D Glossy SVG Level Chain Grid inside Android Phone Frame */}
+                    {stageMap && (
+                      <div style={{ background: '#121A36', borderRadius: 14, padding: 10, border: '1px solid rgba(54,229,255,0.3)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', marginBottom: 8 }}>
+                          <strong className="text-cyan">LEVEL CHAIN ({stageMap.currentTier.tierName})</strong>
+                          <span className="text-gold">🏆 {stageMap.trophies} / 100</span>
+                        </div>
+                        <LevelChainGrid
+                          stageMap={stageMap}
+                          compact
+                          onPlayCurrent={() => {
+                            setAndroidGameMode('stage');
+                            setTab('puzzle');
+                          }}
+                        />
+                      </div>
+                    )}
+
+                    {/* Live Last 1 Hour Winners (Masked IDs) */}
+                    {recentWinners.length > 0 && (
+                      <div style={{ background: '#121A36', borderRadius: 14, padding: 11, border: '1px solid rgba(255,202,87,0.3)' }}>
+                        <div className="font-display text-gold" style={{ fontSize: '0.72rem', marginBottom: 6 }}>
+                          🏆 WINNERS (LAST 1 HR)
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                          {recentWinners.slice(0, 3).map((w: any) => (
+                            <div key={w.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', padding: '5px 7px', borderRadius: 8, background: 'rgba(9,11,26,0.65)' }}>
+                              <span><strong>{w.maskedName}</strong> <span className="text-cyan">({w.maskedUserId})</span></span>
+                              <span className="text-gold" style={{ fontWeight: 800 }}>+{w.prizeCoins}C</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Network Referral Rooms Card */}
+                    <div style={{ background: '#121A36', borderRadius: 14, padding: 11, border: '1px solid rgba(119,59,255,0.35)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div>
+                        <div style={{ fontWeight: 800, fontSize: '0.74rem', color: '#36E5FF' }}>
+                          Network Referral Rooms ({networkRooms?.rooms?.length ?? 0})
+                        </div>
+                        <div className="text-muted" style={{ fontSize: '0.66rem' }}>
+                          Code: <strong>{user.referralCode}</strong> • +25 Coins/friend
+                        </div>
+                      </div>
+                      <button className="btn-neon" style={{ padding: '6px 9px', fontSize: '0.68rem' }} onClick={() => setTab('arena')}>
+                        Join
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {/* TAB 1: FULL 2027 AAA ANDROID LOBBY (SYNCED WITH WEB LOBBY) */}
+                {tab === 'arena' && (
+                  <>
+                    {activeLobby ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {/* Top Bar: Left Leave + Room Code + WhatsApp */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            style={{ padding: '5px 8px', fontSize: '0.68rem', borderColor: '#FF5268', color: '#ff8a9b' }}
+                            onClick={leaveAndroidLobby}
+                          >
+                            ← Leave
+                          </button>
+                          <span className="badge-pill" style={{ background: 'rgba(54,229,255,0.18)', color: 'var(--neon-cyan)', fontSize: '0.66rem' }}>
+                            {activeLobby.roomCode} • {(activeLobby.difficulty || 'easy').toUpperCase()}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            style={{ padding: '5px 8px', fontSize: '0.68rem', borderColor: '#25D366', color: '#25D366' }}
+                            onClick={() => shareAndroidWhatsApp(activeLobby.roomCode, activeLobby.entryFeeCoins || 0, activeLobby.prizePoolCoins || 0)}
+                          >
+                            WA
+                          </button>
+                        </div>
+
+                        {/* Pot + 30s Countdown */}
+                        <div style={{ background: '#121A36', borderRadius: 14, padding: 11, textAlign: 'center', border: '1px solid rgba(255,202,87,0.45)' }}>
+                          <div className="font-display text-gold" style={{ fontSize: '0.8rem' }}>
+                            🏆 POT {activeLobby.prizePoolCoins || 0}C • 70% WIN ({Math.round((activeLobby.prizePoolCoins || 0) * 0.7)}C)
+                          </div>
+                          {lobbyWaitSec !== null && (
+                            <div className="text-cyan" style={{ fontSize: '0.7rem', marginTop: 3, fontWeight: 700 }}>
+                              ⏳ {lobbyWaitSec}s • Min {activeLobby.matchMode === '1v1' ? 2 : 3} to start (else refund)
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Player Seats */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+                          {Array.from({ length: Math.min(activeLobby.maxPlayers || 6, 6) }).map((_, i) => {
+                            const p = lobbyPlayers[i];
+                            if (!p) {
+                              return (
+                                <div key={`s-${i}`} style={{ padding: 8, borderRadius: 10, border: '1px dashed rgba(255,255,255,0.18)', textAlign: 'center', fontSize: '0.64rem', color: '#7f8fb3' }}>
+                                  + Seat {i + 1}
+                                </div>
+                              );
+                            }
+                            const isR = lobbyReadyIds.includes(p.userId);
+                            const isL = p.connectionStatus === 'left';
+                            return (
+                              <div key={p.userId} style={{ padding: 7, borderRadius: 10, background: '#121A36', border: `1px solid ${isL ? '#FF5268' : isR ? '#29E68C' : '#36E5FF'}`, textAlign: 'center' }}>
+                                <div style={{ fontWeight: 800, fontSize: '0.68rem' }}>{p.displayName}</div>
+                                <div style={{ fontSize: '0.58rem', color: isL ? '#FF5268' : isR ? '#29E68C' : '#FFCA57', fontWeight: 800 }}>
+                                  {isL ? 'LEFT' : isR ? '✓ READY' : 'WAIT'}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Ready & Launch */}
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button
+                            type="button"
+                            className="btn-neon"
+                            style={{ flex: 1, padding: '8px', fontSize: '0.72rem' }}
+                            onClick={() => {
+                              const amR = lobbyReadyIds.includes(user.id);
+                              getArenaSocket().emit('player:ready', { roomCode: activeLobby.roomCode, ready: !amR });
+                            }}
+                          >
+                            {lobbyReadyIds.includes(user.id) ? '✓ READY' : 'READY UP'}
+                          </button>
+                          {activeLobby.hostUserId === user.id && (
+                            <button
+                              type="button"
+                              className="btn-neon btn-gold"
+                              style={{ flex: 1, padding: '8px', fontSize: '0.72rem' }}
+                              onClick={() => {
+                                getArenaSocket().emit('game:start', { roomCode: activeLobby.roomCode, allowSolo: true }, (r: any) => {
+                                  if (!r?.ok) setStatus(r?.error || 'Cannot start');
+                                });
+                              }}
+                            >
+                              START
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Live Warning-to-Green Progress List */}
+                        <div style={{ background: '#121A36', borderRadius: 12, padding: 10 }}>
+                          <div className="font-display text-cyan" style={{ fontSize: '0.66rem', marginBottom: 6 }}>PLAYER PROGRESS</div>
+                          {lobbyPlayers.map((p) => {
+                            const pct = Math.min(100, Math.round(((p.correctAnswers || 0) / (activeLobby.totalRounds || 5)) * 100));
+                            const color = pct >= 70 ? '#29E68C' : pct >= 35 ? '#FFCA57' : '#FF5268';
+                            return (
+                              <div key={`ap-${p.userId}`} style={{ marginBottom: 5 }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.66rem', marginBottom: 2 }}>
+                                  <span>{p.displayName}</span>
+                                  <strong style={{ color }}>{pct}%</strong>
+                                </div>
+                                <div style={{ height: 5, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
+                                  <div style={{ width: `${Math.max(4, pct)}%`, height: '100%', background: color }} />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        {/* Compact Create Lobby Card */}
+                        <div style={{ background: '#121A36', borderRadius: 16, padding: 12, border: '1px solid rgba(54,229,255,0.38)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span className="font-display text-cyan" style={{ fontSize: '0.78rem' }}>CREATE LOBBY</span>
+                            <span className="text-gold" style={{ fontSize: '0.64rem', fontWeight: 700 }}>70% Win • 30s Wait</span>
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                            <button type="button" className={lobbyMode === 'multiplayer' ? 'btn-neon btn-gold' : 'btn-ghost'} style={{ padding: '6px', fontSize: '0.68rem' }} onClick={() => setLobbyMode('multiplayer')}>
+                              3–10 Arena
+                            </button>
+                            <button type="button" className={lobbyMode === '1v1' ? 'btn-neon btn-magenta' : 'btn-ghost'} style={{ padding: '6px', fontSize: '0.68rem' }} onClick={() => setLobbyMode('1v1')}>
+                              1v1 Duel
+                            </button>
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
+                            {(['soft', 'easy', 'hard'] as const).map((d) => (
+                              <button key={d} type="button" className={lobbyDifficulty === d ? 'btn-neon' : 'btn-ghost'} style={{ padding: '5px', fontSize: '0.66rem', textTransform: 'uppercase' }} onClick={() => setLobbyDifficulty(d)}>
+                                {d}
+                              </button>
+                            ))}
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5 }}>
+                            {[50, 100, 250, 500].map((f) => (
+                              <button key={f} type="button" className={lobbyFee === f ? 'btn-neon btn-gold' : 'btn-ghost'} style={{ padding: '5px', fontSize: '0.66rem' }} onClick={() => setLobbyFee(f)}>
+                                {f}C
+                              </button>
+                            ))}
+                          </div>
+                          <button type="button" className="btn-neon btn-gold" style={{ padding: '9px', fontSize: '0.76rem' }} onClick={createAndroidLobby}>
+                            + CREATE LOBBY ({lobbyFee}C)
+                          </button>
+                        </div>
+
+                        {/* Search / Join + 5 Live Lobbies */}
+                        <div style={{ background: '#121A36', borderRadius: 16, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          <div style={{ display: 'flex', gap: 5 }}>
+                            <input
+                              id="android-room-code"
+                              name="roomCode"
+                              className="neon-input"
+                              style={{ padding: '7px 9px', fontSize: '0.74rem' }}
+                              placeholder="Room Code..."
+                              value={roomCode}
+                              onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+                            />
+                            <button type="button" className="btn-neon" style={{ padding: '7px 10px', fontSize: '0.72rem' }} onClick={() => joinAndroidLobby()}>
+                              Join
+                            </button>
+                            <button type="button" className="btn-ghost" style={{ padding: '7px 8px', fontSize: '0.7rem' }} onClick={() => apiRequest('/matches').then(setOpenLobbies).catch(() => {})}>
+                              Sync
+                            </button>
+                          </div>
+
+                          <div className="font-display text-gold" style={{ fontSize: '0.7rem' }}>
+                            LIVE LOBBIES ({openLobbies.length})
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            {openLobbies.slice(0, 5).map((r) => (
+                              <div key={r.id} style={{ padding: '8px 9px', borderRadius: 10, background: 'rgba(9,11,26,0.75)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                                <div>
+                                  <div className="font-display text-cyan" style={{ fontSize: '0.76rem' }}>
+                                    {r.roomCode} • {(r.difficulty || 'easy').toUpperCase()}
+                                  </div>
+                                  <div className="text-muted" style={{ fontSize: '0.64rem' }}>
+                                    {r.playerCount}/{r.maxPlayers} • {r.entryFeeCoins}C • 70% Win
+                                  </div>
+                                </div>
+                                <div style={{ display: 'flex', gap: 4 }}>
+                                  <button type="button" className="btn-neon btn-gold" style={{ padding: '5px 8px', fontSize: '0.66rem' }} onClick={() => joinAndroidLobby(r.roomCode)}>
+                                    JOIN
+                                  </button>
+                                  <button type="button" className="btn-ghost" style={{ padding: '5px 6px', fontSize: '0.64rem', borderColor: '#25D366', color: '#25D366' }} onClick={() => shareAndroidWhatsApp(r.roomCode, r.entryFeeCoins || 0, r.prizePoolCoins || 0)}>
+                                    WA
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </>
+                )}
+
+                {/* TAB 2: ALL GAMES INSIDE ANDROID (CROSSWORD, STAGE CHAIN, DAILY SURGE, WORD CHAIN, MISSING LETTER, 10-GAME CATALOG) */}
+                {tab === 'puzzle' && (
+                  <>
+                    {/* Compact Mobile Game Mode Switcher */}
+                    <div style={{ display: 'flex', gap: 5, overflowX: 'auto', paddingBottom: 2 }}>
+                      {[
+                        { id: 'crossword' as const, label: '🎨 Crossword' },
+                        { id: 'stage' as const, label: `⚡ Lvl ${stageMap?.currentStage ?? 1}` },
+                        { id: 'daily' as const, label: '🌟 Daily' },
+                        { id: 'chain' as const, label: '🔗 Chain' },
+                        { id: 'missing' as const, label: '🧩 Missing' },
+                        { id: 'catalog' as const, label: '🎮 All 10' },
+                      ].map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          className={androidGameMode === m.id ? 'btn-neon' : 'btn-ghost'}
+                          style={{ padding: '5px 8px', fontSize: '0.68rem', flexShrink: 0 }}
+                          onClick={() => {
+                            soundEngine.click();
+                            setAndroidGameMode(m.id);
+                          }}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* 1. MOBILE PICTURE CROSSWORD */}
+                    {androidGameMode === 'crossword' && cwBoard && (
+                      <div style={{ background: '#121A36', borderRadius: 16, padding: 12, border: '1px solid rgba(54,229,255,0.4)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 4 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                            <span className="font-display text-cyan" style={{ fontSize: '0.76rem' }}>
+                              CROSSWORD L{cwBoard.levelNumber}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if ((user.playChances ?? 0) <= 0) setNoChanceOpen(true);
+                              }}
+                              title={(user.playChances ?? 0) <= 0 ? 'Tap to use 1 Gem for +1 Play Chance' : 'Play Chances'}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 3,
+                                padding: '2px 6px',
+                                borderRadius: 999,
+                                fontSize: '0.64rem',
+                                fontWeight: 800,
+                                background: (user.playChances ?? 0) <= 0 ? 'rgba(255,82,104,0.24)' : 'rgba(41,230,140,0.18)',
+                                border: (user.playChances ?? 0) <= 0 ? '1px solid var(--neon-red)' : '1px solid rgba(41,230,140,0.45)',
+                                color: (user.playChances ?? 0) <= 0 ? '#ff99aa' : '#29E68C',
+                                cursor: (user.playChances ?? 0) <= 0 ? 'pointer' : 'default',
+                              }}
+                            >
+                              <Zap size={10} /> {user.playChances ?? 0}
+                              {(user.playChances ?? 0) <= 0 && <Gem size={10} className="text-cyan" />}
+                            </button>
+                          </div>
+                          <div style={{ display: 'flex', gap: 4 }}>
+                            <button className="btn-ghost" style={{ padding: '3px 7px', fontSize: '0.66rem' }} onClick={() => loadAndroidCrossword(Math.max(1, cwLevel - 1))}>◀</button>
+                            <button className="btn-ghost" style={{ padding: '3px 7px', fontSize: '0.66rem' }} onClick={() => loadAndroidCrossword(cwLevel + 1)}>▶</button>
+                            <button
+                              className="btn-ghost"
+                              style={{ padding: '3px 7px', fontSize: '0.66rem', color: '#FFCA57' }}
+                              title="Get Hint (-10 Coins)"
+                              onClick={async () => {
+                                try {
+                                  const h = await apiRequest(`/crossword/${cwBoard.puzzleId}/hint`, {
+                                    method: 'POST',
+                                    body: JSON.stringify({ type: 'reveal_letter', wordId: cwSelectedWordId || undefined, filledCells: cwEntries }),
+                                  });
+                                  soundEngine.coinUse();
+                                  setCwEntries((p) => ({ ...p, [`${h.row},${h.col}`]: h.letter }));
+                                  setCwHintText(`💡 -10C: "${h.letter}" • ${h.clueText || ''}`);
+                                  refreshUser();
+                                } catch (err: any) {
+                                  setCwHintText(err.message || 'Need 10 Coins for hint');
+                                }
+                              }}
+                            >
+                              💡 -10C
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Mobile Portrait Crossword Grid */}
+                        <div style={{ overflowX: 'auto', display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
+                          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cwBoard.cols}, 34px)`, gap: 4 }}>
+                            {Array.from({ length: cwBoard.rows }).map((_, r) =>
+                              Array.from({ length: cwBoard.cols }).map((__, c) => {
+                                const k = `${r},${c}`;
+                                const cell = cwBoard.cells.find((x: any) => x.row === r && x.col === c);
+                                const clue = cwBoard.words.find((w: any) => w.clueRow === r && w.clueCol === c);
+                                if (cell) {
+                                  const sel = cwSelectedCell?.row === r && cwSelectedCell?.col === c;
+                                  const done = cell.wordIds.some((id: string) => cwCorrectWords.includes(id));
+                                  return (
+                                    <button
+                                      key={k}
+                                      type="button"
+                                      onClick={() => {
+                                        setCwSelectedCell({ row: r, col: c });
+                                        setCwSelectedWordId(cell.wordIds[0]);
+                                      }}
+                                      style={{
+                                        width: 34,
+                                        height: 34,
+                                        borderRadius: 8,
+                                        fontFamily: 'Orbitron, sans-serif',
+                                        fontSize: '0.88rem',
+                                        fontWeight: 800,
+                                        color: done ? '#052814' : '#fff',
+                                        background: done ? '#29E68C' : sel ? '#36E5FF' : '#19224B',
+                                        border: cell.isIntersection ? '1.5px solid #FFCA57' : '1px solid rgba(54,229,255,0.45)',
+                                        cursor: 'pointer',
+                                      }}
+                                    >
+                                      {cwEntries[k] || ''}
+                                    </button>
+                                  );
+                                }
+                                if (clue) {
+                                  return (
+                                    <button
+                                      key={k}
+                                      type="button"
+                                      onClick={() => {
+                                        setCwSelectedWordId(clue.id);
+                                        setCwSelectedCell({ row: clue.startRow, col: clue.startCol });
+                                      }}
+                                      style={{
+                                        width: 34,
+                                        height: 34,
+                                        borderRadius: 8,
+                                        background: `${clue.colorAccent}33`,
+                                        border: `1.5px solid ${clue.colorAccent}`,
+                                        fontSize: '0.95rem',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        cursor: 'pointer',
+                                      }}
+                                      title={`${clue.direction === 'H' ? 'Across' : 'Down'}`}
+                                    >
+                                      {clue.pictureIcon}
+                                    </button>
+                                  );
+                                }
+                                return <div key={k} />;
+                              }),
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Compact Mobile Letter Bank */}
+                        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', justifyContent: 'center', marginBottom: 10 }}>
+                          {cwBoard.letterBank.map((ch: string, idx: number) => (
+                            <button
+                              key={`${ch}-${idx}`}
+                              type="button"
+                              className="letter-tile"
+                              style={{ width: 32, height: 34, fontSize: '0.85rem', borderRadius: 8 }}
+                              onClick={() => {
+                                if (!cwSelectedCell) return;
+                                soundEngine.click();
+                                const k = `${cwSelectedCell.row},${cwSelectedCell.col}`;
+                                setCwEntries((p) => ({ ...p, [k]: ch }));
+                                const w = cwBoard.words.find((x: any) => x.id === cwSelectedWordId);
+                                if (w) {
+                                  const pos = w.direction === 'H' ? cwSelectedCell.col - w.startCol : cwSelectedCell.row - w.startRow;
+                                  if (pos >= 0 && pos < w.length - 1) {
+                                    setCwSelectedCell({
+                                      row: w.direction === 'H' ? w.startRow : w.startRow + pos + 1,
+                                      col: w.direction === 'H' ? w.startCol + pos + 1 : w.startCol,
+                                    });
+                                  }
+                                }
+                              }}
+                            >
+                              {ch}
+                            </button>
+                          ))}
+                        </div>
+                        {cwHintText && <div className="text-gold" style={{ fontSize: '0.7rem', textAlign: 'center', marginBottom: 6 }}>{cwHintText}</div>}
+                        <button
+                          className="btn-neon btn-gold"
+                          style={{ width: '100%', padding: '8px', fontSize: '0.76rem' }}
+                          onClick={() =>
+                            runWalletAction(async () => {
+                              const res = await apiRequest(`/crossword/${cwBoard.puzzleId}/submit`, {
+                                method: 'POST',
+                                body: JSON.stringify({ cells: cwEntries }),
+                              });
+                              setCwCorrectWords(res.correctWords || []);
+                              if (!res.solved) throw new Error(res.message);
+                              setWinnerPopup({
+                                winnerName: user.displayName,
+                                subtitle: `Solved Android Picture Crossword L${res.levelNumber}!`,
+                                coinsAwarded: res.coinsAwarded,
+                                gemsAwarded: res.gemsAwarded,
+                              });
+                              loadAndroidCrossword(res.nextLevel);
+                              return { channel: 'Rewards', title: `Crossword L${res.levelNumber} Solved!`, msg: `+${res.coinsAwarded} Coins & +${res.gemsAwarded} Gem!` };
+                            })
+                          }
+                        >
+                          Submit Crossword
+                        </button>
+                      </div>
+                    )}
+
+                    {/* 2. MOBILE 10,000-LEVEL STAGE CHAIN */}
+                    {androidGameMode === 'stage' && stagePuzzle && (
+                      <div style={{ background: '#121A36', borderRadius: 16, padding: 14, border: '1px solid rgba(255,46,151,0.45)', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        <div className="font-display text-cyan" style={{ fontSize: '0.84rem' }}>
+                          STAGE {stagePuzzle.stage} • {stagePuzzle.tierName}
+                        </div>
+                        <div className="text-muted" style={{ fontSize: '0.74rem' }}>
+                          Hint: <strong style={{ color: '#fff' }}>{stagePuzzle.hint}</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'center', gap: 5, flexWrap: 'wrap' }}>
+                          {stagePuzzle.scrambled.split('').map((_: string, i: number) => (
+                            <div key={i} className={`answer-slot ${stageSelected[i] !== undefined ? 'filled' : ''}`} style={{ width: 38, height: 42, fontSize: '1rem' }}>
+                              {stageSelected[i] !== undefined ? stagePuzzle.scrambled[stageSelected[i]] : ''}
+                            </div>
+                          ))}
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          {stagePuzzle.scrambled.split('').map((ch: string, i: number) => {
+                            const used = stageSelected.includes(i);
+                            return (
+                              <button
+                                key={i}
+                                type="button"
+                                disabled={used}
+                                className={`letter-tile ${used ? 'used' : ''}`}
+                                style={{ width: 40, height: 42, fontSize: '1rem' }}
+                                onClick={() => {
+                                  soundEngine.click();
+                                  setStageSelected((p) => [...p, i]);
+                                }}
+                              >
+                                {ch}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button className="btn-ghost" style={{ flex: 1, fontSize: '0.74rem' }} onClick={() => setStageSelected([])}>Clear</button>
+                          <button
+                            className="btn-neon btn-gold"
+                            style={{ flex: 2, fontSize: '0.74rem' }}
+                            disabled={stageSelected.length !== stagePuzzle.scrambled.length}
+                            onClick={() =>
+                              runWalletAction(async () => {
+                                const ans = stageSelected.map((i) => stagePuzzle.scrambled[i]).join('');
+                                const res = await apiRequest('/stages/solve', { method: 'POST', body: JSON.stringify({ answer: ans }) });
+                                if (!res.correct) throw new Error(res.message);
+                                setStageSelected([]);
+                                setWinnerPopup({
+                                  winnerName: res.winnerName || user.displayName,
+                                  subtitle: `Cleared Level ${res.clearedStage} (${res.word}) → Level ${res.nextStage}`,
+                                  coinsAwarded: res.coinsAwarded,
+                                  gemsAwarded: res.gemsAwarded,
+                                  gloryMilestone: res.gloryMilestone,
+                                  trophyNumber: res.trophyNumber,
+                                });
+                                return { channel: 'Rewards', title: `Level ${res.clearedStage} Cleared!`, msg: `+${res.coinsAwarded} Coins & +${res.gemsAwarded} Gems!` };
+                              })
+                            }
+                          >
+                            Submit Stage {stagePuzzle.stage}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 3. MOBILE DAILY SURGE */}
+                    {androidGameMode === 'daily' && (
+                      <div style={{ background: '#121A36', borderRadius: 16, padding: 14, border: '1px solid rgba(255,46,151,0.45)', display: 'flex', flexDirection: 'column', gap: 10, textAlign: 'center' }}>
+                        <div className="font-display text-cyan" style={{ fontSize: '0.86rem' }}>DAILY SURGE PUZZLE</div>
+                        <div className="text-muted" style={{ fontSize: '0.76rem' }}>
+                          Hint: <strong style={{ color: '#eef4ff' }}>{daily?.hint ?? 'Loading...'}</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          {dailyLetters.map((_: string, i: number) => (
+                            <div key={i} className={`answer-slot ${builtWord[i] ? 'filled' : ''}`} style={{ width: 40, height: 44, fontSize: '1.05rem' }}>
+                              {builtWord[i] || ''}
+                            </div>
+                          ))}
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'center', gap: 7, flexWrap: 'wrap' }}>
+                          {dailyLetters.map((ch: string, i: number) => {
+                            const used = selectedIdx.includes(i);
+                            return (
+                              <button
+                                key={i}
+                                type="button"
+                                disabled={used}
+                                className={`letter-tile ${used ? 'used' : ''}`}
+                                style={{ width: 42, height: 44, fontSize: '1.05rem' }}
+                                onClick={() => {
+                                  soundEngine.click();
+                                  setSelectedIdx((p) => [...p, i]);
+                                }}
+                              >
+                                {ch}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button className="btn-ghost" style={{ flex: 1, fontSize: '0.75rem' }} onClick={() => setSelectedIdx([])}>Clear</button>
+                          <button
+                            className="btn-neon btn-magenta"
+                            style={{ flex: 2, fontSize: '0.75rem' }}
+                            disabled={busy || !daily || builtWord.length !== dailyLetters.length}
+                            onClick={handleSolveDaily}
+                          >
+                            Submit Word
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 4. MOBILE WORD CHAIN */}
+                    {androidGameMode === 'chain' && (
+                      <div style={{ background: '#121A36', borderRadius: 16, padding: 14, border: '1px solid rgba(54,229,255,0.4)' }}>
+                        <div className="font-display text-cyan" style={{ fontSize: '0.84rem', marginBottom: 8 }}>
+                          🔗 WORD CHAIN (Length: {chainWords.length})
+                        </div>
+                        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 10 }}>
+                          {chainWords.slice(-5).map((w, i) => (
+                            <span key={i} className="badge-pill" style={{ background: 'rgba(54,229,255,0.16)', color: '#fff' }}>
+                              {w.slice(0, -1)}<strong className="text-gold">{w.slice(-1)}</strong>
+                            </span>
+                          ))}
+                        </div>
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const w = chainInput.trim().toUpperCase();
+                            const reqChar = chainWords[chainWords.length - 1].slice(-1);
+                            if (w.length >= 3 && w.startsWith(reqChar) && !chainWords.includes(w)) {
+                              soundEngine.correct();
+                              setChainWords((p) => [...p, w]);
+                              setChainInput('');
+                              setStatus(`Chained ${w}! Next starts with "${w.slice(-1)}"`);
+                            } else {
+                              soundEngine.wrong();
+                              setStatus(`Word must start with "${reqChar}" (min 3 letters)`);
+                            }
+                          }}
+                          style={{ display: 'flex', gap: 6 }}
+                        >
+                          <input
+                            className="neon-input"
+                            style={{ padding: '8px 10px', fontSize: '0.8rem' }}
+                            placeholder={`Starts with ${chainWords[chainWords.length - 1].slice(-1)}...`}
+                            value={chainInput}
+                            onChange={(e) => setChainInput(e.target.value.toUpperCase())}
+                          />
+                          <button type="submit" className="btn-neon btn-gold" style={{ padding: '8px 12px', fontSize: '0.75rem' }}>Go</button>
+                        </form>
+                      </div>
+                    )}
+
+                    {/* 5. MOBILE MISSING LETTER */}
+                    {androidGameMode === 'missing' && (
+                      <div style={{ background: '#121A36', borderRadius: 16, padding: 14, textAlign: 'center', border: '1px solid rgba(119,59,255,0.45)' }}>
+                        <div className="font-display text-gold" style={{ fontSize: '0.84rem', marginBottom: 8 }}>
+                          🧩 MISSING LETTER • Score: {missingScore}
+                        </div>
+                        {(() => {
+                          const list = [
+                            { d: 'N _ O N', m: 'E', opts: ['A', 'E', 'I', 'O'] },
+                            { d: 'A R _ N A', m: 'E', opts: ['E', 'O', 'U', 'A'] },
+                            { d: 'S _ N', m: 'U', opts: ['A', 'O', 'U', 'I'] },
+                          ];
+                          const cur = list[missingIdx % list.length];
+                          return (
+                            <>
+                              <div className="font-display" style={{ fontSize: '1.6rem', letterSpacing: '0.2em', marginBottom: 12 }}>{cur.d}</div>
+                              <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
+                                {cur.opts.map((o) => (
+                                  <button
+                                    key={o}
+                                    className="letter-tile"
+                                    style={{ width: 42, height: 44, fontSize: '1rem' }}
+                                    onClick={() => {
+                                      if (o === cur.m) {
+                                        soundEngine.correct();
+                                        setMissingScore((s) => s + 100);
+                                        setMissingIdx((i) => i + 1);
+                                        setStatus('Correct! +100 pts');
+                                      } else {
+                                        soundEngine.wrong();
+                                        setStatus('Try another letter!');
+                                      }
+                                    }}
+                                  >
+                                    {o}
+                                  </button>
+                                ))}
+                              </div>
+                            </>
+                          );
+                        })()}
+                      </div>
+                    )}
+
+                    {/* 6. ALL 10 GAME MODES CATALOG INSIDE ANDROID */}
+                    {androidGameMode === 'catalog' && (
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                        {[
+                          { icon: '🎨', title: 'Picture Crossword', mode: 'crossword' as const },
+                          { icon: '⚡', title: 'Word Rush (10K)', mode: 'stage' as const },
+                          { icon: '🔗', title: 'Word Chain', mode: 'chain' as const },
+                          { icon: '🧩', title: 'Missing Letter', mode: 'missing' as const },
+                          { icon: '🌟', title: 'Daily Brain Test', mode: 'daily' as const },
+                          { icon: '🚀', title: 'Speed Battle', mode: 'arena' as const },
+                          { icon: '🔍', title: 'Mystery Word', mode: 'stage' as const },
+                          { icon: '🧠', title: 'Brain Arena', mode: 'arena' as const },
+                          { icon: '🛡️', title: 'Team Challenge', mode: 'arena' as const },
+                          { icon: '🏆', title: 'Tournament', mode: 'arena' as const },
+                        ].map((g) => (
+                          <button
+                            key={g.title}
+                            type="button"
+                            onClick={() => {
+                              soundEngine.click();
+                              if (g.mode === 'arena') setTab('arena');
+                              else setAndroidGameMode(g.mode);
+                            }}
+                            style={{
+                              padding: '10px 8px',
+                              borderRadius: 12,
+                              background: '#121A36',
+                              border: '1px solid rgba(54,229,255,0.28)',
+                              color: '#fff',
+                              textAlign: 'left',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <div style={{ fontSize: '1.15rem' }}>{g.icon}</div>
+                            <div style={{ fontWeight: 700, fontSize: '0.72rem', marginTop: 3 }}>{g.title}</div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {/* TAB 2B: RANKS / LIVE LEADERBOARD INSIDE ANDROID */}
+                {tab === 'ranks' && (
+                  <div style={{ background: '#121A36', borderRadius: 16, padding: 14, border: '1px solid rgba(255,202,87,0.4)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                      <span className="font-display text-gold" style={{ fontSize: '0.86rem' }}>
+                        🏆 DAILY ARENA RANKS
+                      </span>
+                      <button className="btn-ghost" style={{ padding: '4px 8px', fontSize: '0.68rem' }} onClick={() => setTab('home')}>
+                        ← Home
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                      {leaderboardEntries.slice(0, 10).map((e: any) => (
+                        <div
+                          key={e.userId}
+                          style={{
+                            padding: '8px 10px',
+                            borderRadius: 10,
+                            background: e.rank === 1 ? 'rgba(255,202,87,0.16)' : 'rgba(9,11,26,0.7)',
+                            border: e.rank === 1 ? '1px solid #FFCA57' : '1px solid rgba(255,255,255,0.08)',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            fontSize: '0.76rem',
+                          }}
+                        >
+                          <span>
+                            <strong className="text-cyan">#{e.rank}</strong> {e.displayName}{' '}
+                            <span className="text-muted">(LVL {e.level})</span>
+                          </span>
+                          <strong className="text-gold">{e.xp} XP</strong>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 3: PRO WALLET — RAZORPAY BANK → COINS, GEMS, LIVES, WITHDRAW */}
+                {tab === 'wallet' && (
+                  <>
+                    {/* 3-Bucket Balance Summary */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
+                      <div style={{ background: '#121A36', borderRadius: 12, padding: '8px 6px', textAlign: 'center', border: '1px solid rgba(255,202,87,0.35)' }}>
+                        <div style={{ fontSize: '0.58rem', color: '#98A7CD' }}>COINS</div>
+                        <div className="font-display text-gold" style={{ fontSize: '0.88rem' }}>{user.coinBalance.toLocaleString()}</div>
+                      </div>
+                      <div style={{ background: '#121A36', borderRadius: 12, padding: '8px 6px', textAlign: 'center', border: '1px solid rgba(54,229,255,0.35)' }}>
+                        <div style={{ fontSize: '0.58rem', color: '#98A7CD' }}>GEMS</div>
+                        <div className="font-display text-cyan" style={{ fontSize: '0.88rem' }}>{(user.gemBalance ?? 50).toLocaleString()}</div>
+                      </div>
+                      <div style={{ background: '#121A36', borderRadius: 12, padding: '8px 6px', textAlign: 'center', border: '1px solid rgba(41,230,140,0.35)' }}>
+                        <div style={{ fontSize: '0.58rem', color: '#98A7CD' }}>LIVES</div>
+                        <div className="font-display text-green" style={{ fontSize: '0.88rem' }}>{user.playChances ?? 5}</div>
+                      </div>
+                    </div>
+
+                    {/* Add Balance from Bank to Coins via Razorpay */}
+                    <div style={{ background: '#121A36', borderRadius: 16, padding: 13, border: '1.5px solid rgba(51,149,255,0.5)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                        <span className="font-display text-gold" style={{ fontSize: '0.76rem', display: 'flex', alignItems: 'center', gap: 5 }}>
+                          <PlusCircle size={14} /> Add Balance → Coins
+                        </span>
+                        <span className="badge-pill" style={{ background: 'rgba(51,149,255,0.2)', color: '#60A5FA', fontSize: '0.56rem', padding: '2px 6px' }}>
+                          RAZORPAY
+                        </span>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+                        {[10, 50, 100, 500].map((inr) => (
+                          <button
+                            key={inr}
+                            className="btn-neon"
+                            style={{ padding: '7px 6px', fontSize: '0.7rem' }}
+                            disabled={busy}
+                            onClick={async () => {
+                              try {
+                                const order = await apiRequest('/wallet/razorpay/create-order', {
+                                  method: 'POST',
+                                  body: JSON.stringify({ amountInr: inr, targetType: 'coins' }),
+                                });
+                                setRzpOrder(order);
+                              } catch (err: any) {
+                                setStatus(err.message || 'Razorpay init failed');
+                              }
+                            }}
+                          >
+                            ₹{inr} → {inr * 10} C
+                          </button>
+                        ))}
+                      </div>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <input
+                          type="number"
+                          min={10}
+                          step={10}
+                          className="neon-input"
+                          style={{ flex: 1, padding: '6px 8px', fontSize: '0.74rem' }}
+                          value={customInr}
+                          onChange={(e) => setCustomInr(Math.max(10, Number(e.target.value) || 10))}
+                          placeholder="₹ Amount"
+                        />
+                        <button
+                          type="button"
+                          className="btn-neon btn-gold"
+                          style={{ padding: '6px 10px', fontSize: '0.7rem' }}
+                          disabled={busy}
+                          onClick={async () => {
+                            try {
+                              const order = await apiRequest('/wallet/razorpay/create-order', {
+                                method: 'POST',
+                                body: JSON.stringify({ amountInr: customInr, targetType: 'coins' }),
+                              });
+                              setRzpOrder(order);
+                            } catch (err: any) {
+                              setStatus(err.message || 'Razorpay init failed');
+                            }
+                          }}
+                        >
+                          Pay ₹{customInr}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Separate Gem Store (Razorpay) */}
+                    <div style={{ background: '#121A36', borderRadius: 16, padding: 13, border: '1px solid rgba(0,245,255,0.35)' }}>
+                      <div className="font-display text-cyan" style={{ fontSize: '0.76rem', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Gem size={14} /> Gem Store (Razorpay)
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                        {[
+                          { id: 'gem_20', label: '₹10 → 20 Gems' },
+                          { id: 'gem_100', label: '₹50 → 100 Gems' },
+                        ].map((gp) => (
+                          <button
+                            key={gp.id}
+                            className="btn-ghost"
+                            style={{ padding: '7px 6px', fontSize: '0.7rem', borderColor: 'rgba(54,229,255,0.4)' }}
+                            disabled={busy}
+                            onClick={async () => {
+                              try {
+                                const order = await apiRequest('/wallet/razorpay/create-order', {
+                                  method: 'POST',
+                                  body: JSON.stringify({ targetType: 'gems', packId: gp.id }),
+                                });
+                                setRzpOrder(order);
+                              } catch (err: any) {
+                                setStatus(err.message || 'Razorpay init failed');
+                              }
+                            }}
+                          >
+                            {gp.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Lives & Withdraw */}
+                    <div style={{ background: '#121A36', borderRadius: 16, padding: 13 }}>
+                      <div className="font-display text-green" style={{ fontSize: '0.76rem', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Zap size={14} /> New Life (10 Gems = +1 Life)
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                        <button
+                          className="btn-neon btn-magenta"
+                          style={{ padding: '7px', fontSize: '0.7rem' }}
+                          disabled={busy}
+                          onClick={() =>
+                            runWalletAction(async () => {
+                              await apiRequest('/wallet/buy-chances', { method: 'POST', body: JSON.stringify({ option: 'gems_1' }) });
+                              return { channel: 'Rewards', title: 'New Life!', msg: '+1 Life (10 Gems)' };
+                            })
+                          }
+                        >
+                          +1 Life (10G)
+                        </button>
+                        <button
+                          className="btn-neon"
+                          style={{ padding: '7px', fontSize: '0.7rem' }}
+                          disabled={busy}
+                          onClick={() =>
+                            runWalletAction(async () => {
+                              await apiRequest('/wallet/buy-chances', { method: 'POST', body: JSON.stringify({ option: 'gems_5' }) });
+                              return { channel: 'Rewards', title: '+5 Lives!', msg: '+5 Lives (50 Gems)' };
+                            })
+                          }
+                        >
+                          +5 Lives (50G)
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Withdraw to Bank / UPI (Min 5,000 Coins = ₹500) */}
+                    <div style={{ background: '#121A36', borderRadius: 16, padding: 13, border: '1px solid rgba(255,46,151,0.35)' }}>
+                      <div className="font-display text-magenta" style={{ fontSize: '0.76rem', marginBottom: 6 }}>
+                        🏦 Withdraw to Bank / UPI (Min 5,000 C)
+                      </div>
+                      <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
+                        <input
+                          type="number"
+                          min={5000}
+                          step={500}
+                          className="neon-input"
+                          style={{ width: 92, padding: '6px 8px', fontSize: '0.72rem' }}
+                          value={withdrawCoins}
+                          onChange={(e) => setWithdrawCoins(Number(e.target.value) || 5000)}
+                        />
+                        <input
+                          className="neon-input"
+                          style={{ flex: 1, padding: '6px 8px', fontSize: '0.72rem' }}
+                          placeholder="UPI ID / Bank A/C"
+                          value={payoutUpi}
+                          onChange={(e) => setPayoutUpi(e.target.value)}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        style={{ width: '100%', padding: '7px', fontSize: '0.72rem', borderColor: 'rgba(255,46,151,0.5)' }}
+                        disabled={busy || user.coinBalance < 5000}
+                        onClick={() =>
+                          runWalletAction(async () => {
+                            const res = await apiRequest('/wallet/withdraw', {
+                              method: 'POST',
+                              body: JSON.stringify({ coins: withdrawCoins, payoutDestination: payoutUpi }),
+                            });
+                            return { channel: 'Rewards', title: 'Withdrawal Requested', msg: `${res.withdrawal.coinsRequested}C → ₹${res.withdrawal.netPayoutInr}` };
+                          })
+                        }
+                      >
+                        {user.coinBalance < 5000
+                          ? `Need ${(5000 - user.coinBalance).toLocaleString()} more Coins`
+                          : `Withdraw ${withdrawCoins.toLocaleString()} C (₹${Math.round(withdrawCoins / 10)})`}
+                      </button>
+                    </div>
+
+                    <div style={{ background: '#121A36', borderRadius: 16, padding: 13 }}>
+                      <div className="font-display text-cyan" style={{ fontSize: '0.76rem', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <ArrowLeftRight size={14} /> Convert Gems ↔ Coins
+                      </div>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button
+                          className="btn-neon"
+                          style={{ flex: 1, padding: '7px 8px', fontSize: '0.72rem' }}
+                          disabled={busy}
+                          onClick={() =>
+                            runWalletAction(async () => {
+                              await apiRequest('/wallet/convert', { method: 'POST', body: JSON.stringify({ direction: 'GEMS_TO_COINS', units }) });
+                              return { channel: 'Rewards', title: 'Converted!', msg: '10 Gems → 250 Coins' };
+                            })
+                          }
+                        >
+                          10G → 250C
+                        </button>
+                        <button
+                          className="btn-ghost"
+                          style={{ flex: 1, padding: '7px 8px', fontSize: '0.72rem' }}
+                          disabled={busy}
+                          onClick={() =>
+                            runWalletAction(async () => {
+                              await apiRequest('/wallet/convert', { method: 'POST', body: JSON.stringify({ direction: 'COINS_TO_GEMS', units }) });
+                              return { channel: 'Rewards', title: 'Converted!', msg: '300 Coins → 10 Gems' };
+                            })
+                          }
+                        >
+                          300C → 10G
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {/* TAB 4: PLAYER SETTINGS, MOBILE CONFIG & PERMISSIONS */}
+                {tab === 'settings' && (
+                  <>
+                    <form
+                      onSubmit={handleSaveSettings}
+                      style={{
+                        background: '#121A36',
+                        borderRadius: 16,
+                        padding: 14,
+                        border: '1px solid rgba(0,245,255,0.3)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 10,
+                      }}
+                    >
+                      <div className="font-display text-cyan" style={{ fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <User size={15} /> Player Profile
+                      </div>
+                      <input
+                        id="android-display-name"
+                        name="displayName"
+                        className="neon-input"
+                        value={displayName}
+                        onChange={(e) => setDisplayName(e.target.value)}
+                        required
+                      />
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button
+                          type="button"
+                          className={sfx ? 'btn-neon' : 'btn-ghost'}
+                          style={{ flex: 1, padding: '7px', fontSize: '0.74rem' }}
+                          onClick={() => {
+                            const next = !sfx;
+                            setSfx(next);
+                            soundEngine.setSfxEnabled(next);
+                          }}
+                        >
+                          {sfx ? <Volume2 size={13} /> : <VolumeX size={13} />} SFX {sfx ? 'ON' : 'OFF'}
+                        </button>
+                        <button
+                          type="button"
+                          className={music ? 'btn-neon btn-magenta' : 'btn-ghost'}
+                          style={{ flex: 1, padding: '7px', fontSize: '0.74rem' }}
+                          onClick={() => setMusic(soundEngine.toggleMusic())}
+                        >
+                          <Music size={13} /> Music {music ? 'ON' : 'OFF'}
+                        </button>
+                      </div>
+                      <button type="submit" className="btn-neon" disabled={busy}>Save Settings</button>
+                    </form>
+
+                    {/* Mobile Configuration & Runtime Permissions */}
+                    <div style={{ background: '#121A36', borderRadius: 16, padding: 14, border: '1px solid rgba(34,243,163,0.3)' }}>
+                      <div className="font-display text-green" style={{ fontSize: '0.8rem', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <ShieldCheck size={15} /> Mobile Permissions &amp; Device Config
+                      </div>
+                      <div className="text-muted" style={{ fontSize: '0.72rem', marginBottom: 10, lineHeight: 1.5 }}>
+                        Device: <strong>Pixel 8 Pro • Android 15 (API 35)</strong>
+                        <br />
+                        Network: <strong className="text-green">5G / Online</strong> • Channels: <strong>3 Active</strong>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {(
+                          [
+                            ['notifications', 'POST_NOTIFICATIONS (Android 13+)'],
+                            ['vibration', 'VIBRATE (Tile Haptics)'],
+                            ['audio', 'AUDIO_FOCUS (Music & SFX)'],
+                            ['networkSync', 'ACCESS_NETWORK_STATE (Live Arena)'],
+                          ] as const
+                        ).map(([key, label]) => (
+                          <label
+                            key={key}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              fontSize: '0.72rem',
+                              padding: '6px 8px',
+                              borderRadius: 8,
+                              background: 'rgba(6,10,24,0.65)',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <span>{label}</span>
+                            <input
+                              type="checkbox"
+                              checked={permissions[key]}
+                              onChange={(e) =>
+                                setPermissions((prev) => ({ ...prev, [key]: e.target.checked }))
+                              }
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Referral Code */}
+                    <div style={{ background: '#121A36', borderRadius: 16, padding: 12 }}>
+                      <div className="text-muted" style={{ fontSize: '0.72rem', marginBottom: 6 }}>
+                        Referral Code (+25 Coins / friend)
+                      </div>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <div className="neon-input font-display text-cyan" style={{ flex: 1, textAlign: 'center', fontSize: '0.84rem' }}>
+                          {user.referralCode}
+                        </div>
+                        <button
+                          className="btn-ghost"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(user.referralCode);
+                            setCopied(true);
+                            setTimeout(() => setCopied(false), 1500);
+                          }}
+                        >
+                          {copied ? <Check size={14} /> : <Copy size={14} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <button
+                      className="btn-ghost"
+                      style={{ borderColor: 'rgba(255,46,151,0.5)', color: '#ff8ec7' }}
+                      onClick={() => {
+                        logout();
+                        setRoomCode('');
+                      }}
+                    >
+                      <LogOut size={15} /> Sign Out of Android App
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {/* Floating Translucent 4-Tab Bottom Navigation Bar: Home | Lobby | Wallet | Settings */}
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  zIndex: 20,
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(4, 1fr)',
+                  padding: '8px 8px 12px',
+                  background: 'rgba(13, 19, 43, 0.78)',
+                  backdropFilter: 'blur(12px)',
+                  borderTop: '1px solid rgba(119,59,255,0.32)',
+                  alignItems: 'center',
+                }}
+              >
+                {[
+                  { id: 'home' as const, label: 'Home', icon: Crown },
+                  { id: 'arena' as const, label: 'Lobby', icon: Radio },
+                  { id: 'wallet' as const, label: 'Wallet', icon: Wallet },
+                  { id: 'settings' as const, label: 'Settings', icon: Settings },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const active = tab === item.id || (item.id === 'home' && tab === 'puzzle');
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => {
+                        soundEngine.click();
+                        setTab(item.id);
+                      }}
+                      style={{
+                        background: active
+                          ? 'linear-gradient(180deg, #36E5FF, #2563EB)'
+                          : 'transparent',
+                        border: active ? '1.5px solid rgba(255,255,255,0.45)' : 'none',
+                        borderRadius: 14,
+                        padding: active ? '7px 4px' : '6px 2px',
+                        transform: active ? 'translateY(-4px)' : 'none',
+                        boxShadow: active ? '0 4px 0 #153593, 0 6px 14px rgba(54,229,255,0.35)' : 'none',
+                        color: active ? '#fff' : '#8596ba',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 3,
+                        fontSize: '0.68rem',
+                        fontWeight: active ? 800 : 600,
+                        cursor: 'pointer',
+                        transition: 'all 0.15s ease',
+                      }}
+                    >
+                      <Icon size={16} />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Right Panel: Kotlin Compose Architecture Inspector */}
+      <div className="neon-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Smartphone size={22} className="text-cyan" />
+            <div>
+              <h2 className="font-display text-cyan" style={{ fontSize: '1.25rem' }}>
+                ANDROID KOTLIN COMPOSE SIMULATOR
+              </h2>
+              <p className="text-muted" style={{ fontSize: '0.84rem' }}>
+                3-sec Splash (Word Character Swapping + Loading) → Auto-Auth Routing → Android Notification Center &amp; Mobile Permissions.
+              </p>
+            </div>
+          </div>
+          <button
+            className="btn-neon btn-magenta"
+            style={{ padding: '8px 14px', fontSize: '0.8rem' }}
+            onClick={() => setShowSplash(true)}
+          >
+            <RotateCcw size={14} /> Replay 3s Splash
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--neon-magenta)', fontWeight: 700, fontSize: '0.85rem' }}>
+          <Code2 size={16} /> MainActivity.kt — Splash, Notifications &amp; Permissions
+        </div>
+        <pre
+          style={{
+            background: 'rgba(6, 10, 24, 0.9)',
+            border: '1px solid rgba(0,245,255,0.2)',
+            borderRadius: 14,
+            padding: 16,
+            overflowX: 'auto',
+            fontSize: '0.79rem',
+            lineHeight: 1.55,
+            color: '#c9e8ff',
+          }}
+        >
+          {KOTLIN_SNIPPET}
+        </pre>
+
+        <div className="text-muted" style={{ fontSize: '0.84rem', lineHeight: 1.6 }}>
+          <strong>Native Android files updated in <code>android/</code>:</strong>
+          <br />
+          • <code>MainActivity.kt</code> — 3-second <code>WordRushSplashScreen</code> with character-swapping tiles &amp; auto-login routing.
+          <br />
+          • <code>notifications/NotificationHelper.kt</code> — 3 standard Android <code>NotificationChannel</code>s (Matches, Rewards, Referrals).
+          <br />
+          • <code>config/DeviceConfigHelper.kt</code> &amp; <code>AndroidManifest.xml</code> — <code>POST_NOTIFICATIONS</code>, <code>VIBRATE</code>, <code>ACCESS_NETWORK_STATE</code>, and device hardware inspection.
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,35 @@
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+backend/.env
+web/.env
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+build/
+**/dist/
+**/build/
+web/dist/
+backend/dist/
+
+# Local SQLite database & logs
+backend/data/*.sqlite
+backend/data/*.db
+*.log
+npm-debug.log*
+
+# Android local SDK & Gradle build
+android/local.properties
+android/.gradle/
+android/app/build/
+android/build/
+*.iml
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,48 @@
+import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { AuthService } from './auth.service';
+import { AuthUserPayload, CurrentUser, JwtAuthGuard } from './jwt.guard';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  @Post('register')
+  register(
+    @Body()
+    body: {
+      username: string;
+      email: string;
+      password: string;
+      displayName?: string;
+      referralCode?: string;
+    },
+  ) {
+    return this.authService.register(body);
+  }
+
+  @Post('login')
+  login(
+    @Body()
+    body: {
+      emailOrUsername?: string;
+      email?: string;
+      password: string;
+    },
+  ) {
+    return this.authService.login(body);
+  }
+
+  @Post('forgot-password')
+  forgotPassword(@Body() body: { email: string }) {
+    return this.authService.forgotPassword(body.email);
+  }
+
+  @Post('update-password')
+  @UseGuards(JwtAuthGuard)
+  updatePassword(
+    @CurrentUser() user: AuthUserPayload,
+    @Body() body: { newPassword: string },
+  ) {
+    return this.authService.updatePassword(user.userId, body.newPassword);
+  }
+}
