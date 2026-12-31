@@ -160,7 +160,7 @@ export class MatchesService {
       const minNeeded = match.matchMode === '1v1' ? 2 : 3;
 
       if (activePlayers.length >= minNeeded) {
-        this.logger.log(`Lobby ${code} reached ${activePlayers.length} players at 30s — auto-starting!`);
+        this.logger.log(`Lobby ${code} reached ${activePlayers.length} players at ${waitSeconds}s — auto-starting!`);
         try {
           await this.startMatch(code, match.hostUserId, onEmit, { roundDurationSec: 15 });
         } catch (e: any) {
@@ -194,7 +194,7 @@ export class MatchesService {
           rewardType: 'match_refund',
           coinsDelta: match.entryFeeCoins,
           referenceId: match.id,
-          description: `Refunded ${match.entryFeeCoins} Coins — Lobby ${match.roomCode} cancelled (< 3 players joined in 30s)`,
+          description: `Refunded ${match.entryFeeCoins} Coins — Lobby ${match.roomCode} cancelled (< 3 players joined in 50s)`,
         });
         refundedCount++;
       } else {
@@ -213,9 +213,18 @@ export class MatchesService {
     this.logger.log(`Lobby ${match.roomCode} cancelled (< min players). Refunded ${refundedCount} player(s).`);
     onEmit?.('lobby:cancelled', {
       roomCode: match.roomCode,
-      reason: 'Not enough players joined within 30 seconds (minimum 3 required). Entry coins refunded!',
+      reason: 'Not enough players joined within 50 seconds (minimum 3 required). Entry coins refunded!',
       refundedCoins: match.entryFeeCoins,
     });
+  }
+
+  clearLobbyTimer(roomCode: string) {
+    const code = roomCode.toUpperCase();
+    const entry = this.lobbyTimers.get(code);
+    if (entry) {
+      clearTimeout(entry.timer);
+      this.lobbyTimers.delete(code);
+    }
   }
 
   getLobbySecondsLeft(roomCode: string): number | null {

@@ -97,22 +97,22 @@ export class MatchesGateway implements OnGatewayConnection, OnGatewayDisconnect 
       this.roomReadyUsers.set(code, new Set([user.userId]));
       await client.join(code);
 
-      // Start 30-second server-authoritative lobby timer (auto-start if >=3, else cancel & refund coins)
+      // Start 50-second server-authoritative lobby timer (auto-start if >=3, else cancel & refund coins)
       this.matchesService.scheduleLobbyTimeout(
         code,
         (event, payload) => this.server.to(code).emit(event, payload),
-        30,
+        50,
       );
 
       this.server.to(code).emit('room:updated', {
         ...result,
-        lobbySecondsLeft: 30,
+        lobbySecondsLeft: 50,
         readyUserIds: Array.from(this.roomReadyUsers.get(code) || []),
       });
       return {
         ok: true,
         ...result,
-        lobbySecondsLeft: 30,
+        lobbySecondsLeft: 50,
         readyUserIds: Array.from(this.roomReadyUsers.get(code) || []),
       };
     } catch (err: any) {
@@ -134,15 +134,44 @@ export class MatchesGateway implements OnGatewayConnection, OnGatewayDisconnect 
       if (!this.roomReadyUsers.has(code)) {
         this.roomReadyUsers.set(code, new Set());
       }
+      this.roomReadyUsers.get(code)!.add(user.userId);
       await client.join(code);
       const readyUserIds = Array.from(this.roomReadyUsers.get(code) || []);
-      const lobbySecondsLeft = this.matchesService.getLobbySecondsLeft(code);
+      let lobbySecondsLeft = this.matchesService.getLobbySecondsLeft(code);
+      if (lobbySecondsLeft === null && result.match.status === 'waiting') {
+        this.matchesService.scheduleLobbyTimeout(
+          code,
+          (event, payload) => this.server.to(code).emit(event, payload),
+          50,
+        );
+        lobbySecondsLeft = 50;
+      }
       this.server.to(code).emit('room:updated', {
         match: result.match,
         players: result.players,
         lobbySecondsLeft,
         readyUserIds,
       });
+
+      // Quick Auto-Start: if all seats are filled, start immediately without waiting for 50s!
+      const connectedCount = result.players.filter((p: any) => p.connectionStatus !== 'left').length;
+      if (
+        result.match.status === 'waiting' &&
+        connectedCount >= result.match.maxPlayers
+      ) {
+        this.logger.log(`Lobby ${code} full (${connectedCount}/${result.match.maxPlayers}) — quick auto-starting!`);
+        this.matchesService.clearLobbyTimer(code);
+        setTimeout(() => {
+          this.matchesService
+            .startMatch(
+              code,
+              result.match.hostUserId,
+              (event, payload) => this.server.to(code).emit(event, payload),
+              { roundDurationSec: 15 },
+            )
+            .catch((e) => this.logger.warn(`Quick start failed for ${code}: ${e?.message}`));
+        }, 800);
+      }
       if (result.reconnected) {
         this.server.to(code).emit('player:disconnect', {
           roomCode: code,

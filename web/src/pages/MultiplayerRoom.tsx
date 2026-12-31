@@ -351,7 +351,7 @@ export function MultiplayerRoom() {
 
           {/* Compact Prize Rule */}
           <div style={{ padding: 10, borderRadius: 12, background: 'rgba(9,11,26,0.8)', border: '1px solid rgba(54,229,255,0.28)', fontSize: '0.76rem', display: 'flex', justifyContent: 'space-between' }}>
-            <span className="text-cyan">Min {minP} • 30s Wait</span>
+            <span className="text-cyan">Min {minP} • 50s Wait</span>
             <strong className="text-gold">70% Win: {entryFeeCoins > 0 ? `${estWin}+C` : '250C'}</strong>
           </div>
 

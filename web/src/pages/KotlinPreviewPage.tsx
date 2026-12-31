@@ -413,6 +413,28 @@ export function KotlinPreviewPage() {
       if (p.readyUserIds) setLobbyReadyIds(p.readyUserIds);
     };
     const onTimer = (p: { secondsLeft: number }) => setLobbyWaitSec(p.secondsLeft);
+    const onCountdown = (p: { secondsLeft: number }) => {
+      soundEngine.countdown();
+      setStatus(`Starting in ${p.secondsLeft}...`);
+    };
+    const onQuestion = (p: any) => {
+      setStatus(`Round ${p.round}/${p.totalRounds}: ${p.hint} (${p.scrambled})`);
+    };
+    const onFinished = (p: any) => {
+      const top = p.standings?.[0];
+      if (top) {
+        setWinnerPopup({
+          winnerName: top.displayName || top.username,
+          subtitle: `Won Lobby ${p.roomCode} (70% Pot Winner)`,
+          coinsAwarded: top.coinsAwarded ?? 0,
+          gemsAwarded: 15,
+          xpAwarded: top.xpAwarded ?? 0,
+        });
+      }
+      setActiveLobby(null);
+      setLobbyWaitSec(null);
+      refreshUser();
+    };
     const onCancelled = (p: { reason: string; refundedCoins: number }) => {
       soundEngine.loss();
       setActiveLobby(null);
@@ -424,11 +446,17 @@ export function KotlinPreviewPage() {
     socket.on('room:updated', onUpdated);
     socket.on('room:state', onState);
     socket.on('lobby:timer', onTimer);
+    socket.on('game:countdown', onCountdown);
+    socket.on('game:question', onQuestion);
+    socket.on('game:finished', onFinished);
     socket.on('lobby:cancelled', onCancelled);
     return () => {
       socket.off('room:updated', onUpdated);
       socket.off('room:state', onState);
       socket.off('lobby:timer', onTimer);
+      socket.off('game:countdown', onCountdown);
+      socket.off('game:question', onQuestion);
+      socket.off('game:finished', onFinished);
       socket.off('lobby:cancelled', onCancelled);
     };
   }, [user?.id]);
@@ -1575,7 +1603,7 @@ export function KotlinPreviewPage() {
                         <div style={{ background: '#121A36', borderRadius: 16, padding: 12, border: '1px solid rgba(54,229,255,0.38)', display: 'flex', flexDirection: 'column', gap: 8 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <span className="font-display text-cyan" style={{ fontSize: '0.78rem' }}>CREATE LOBBY</span>
-                            <span className="text-gold" style={{ fontSize: '0.64rem', fontWeight: 700 }}>70% Win • 30s Wait</span>
+                            <span className="text-gold" style={{ fontSize: '0.64rem', fontWeight: 700 }}>70% Win • 50s Wait</span>
                           </div>
                           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                             <button type="button" className={lobbyMode === 'multiplayer' ? 'btn-neon btn-gold' : 'btn-ghost'} style={{ padding: '6px', fontSize: '0.68rem' }} onClick={() => setLobbyMode('multiplayer')}>
