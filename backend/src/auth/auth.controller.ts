@@ -1,10 +1,18 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AuthUserPayload, CurrentUser, JwtAuthGuard } from './jwt.guard';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Get('check-availability')
+  checkAvailability(
+    @Query('username') username?: string,
+    @Query('email') email?: string,
+  ) {
+    return this.authService.checkAvailability(username, email);
+  }
 
   @Post('register')
   register(

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Eye, EyeOff, Sparkles, Zap, ShieldCheck } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -15,7 +15,35 @@ export function AuthPage() {
   const [referralCode, setReferralCode] = useState('');
   const [forgotResult, setForgotResult] = useState<any>(null);
   const [error, setError] = useState('');
+  const [availCheck, setAvailCheck] = useState<{
+    usernameAvailable: boolean | null;
+    emailAvailable: boolean | null;
+    usernameMessage: string | null;
+    emailMessage: string | null;
+  }>({ usernameAvailable: null, emailAvailable: null, usernameMessage: null, emailMessage: null });
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (mode !== 'register') {
+      setAvailCheck({ usernameAvailable: null, emailAvailable: null, usernameMessage: null, emailMessage: null });
+      return;
+    }
+    const u = username.trim();
+    const em = email.trim();
+    if (u.length < 3 && !em.includes('@')) {
+      setAvailCheck({ usernameAvailable: null, emailAvailable: null, usernameMessage: null, emailMessage: null });
+      return;
+    }
+    const t = window.setTimeout(() => {
+      const qs = new URLSearchParams();
+      if (u.length >= 3) qs.set('username', u);
+      if (em.includes('@')) qs.set('email', em);
+      apiRequest(`/auth/check-availability?${qs.toString()}`)
+        .then(setAvailCheck)
+        .catch(() => {});
+    }, 350);
+    return () => clearTimeout(t);
+  }, [mode, username, email]);
 
   const handleForgot = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -185,11 +213,26 @@ export function AuthPage() {
             </label>
             <input
               className="neon-input"
-              placeholder={mode === 'login' ? 'nova@wordrusharena.com' : 'you@example.com'}
+              placeholder={mode === 'login' ? 'nova@zypword.com' : 'you@example.com'}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
             />
+            {mode === 'register' && availCheck.emailMessage && (
+              <div style={{ color: '#FF5268', fontSize: '0.76rem', fontWeight: 700, marginTop: 4 }}>
+                ✗ {availCheck.emailMessage}
+              </div>
+            )}
+            {mode === 'register' && availCheck.emailAvailable === true && (
+              <div style={{ color: '#29E68C', fontSize: '0.76rem', fontWeight: 700, marginTop: 4 }}>
+                ✓ Email available
+              </div>
+            )}
+            {mode === 'register' && availCheck.usernameMessage && (
+              <div style={{ color: '#FF5268', fontSize: '0.76rem', fontWeight: 700, marginTop: 4 }}>
+                ✗ {availCheck.usernameMessage}
+              </div>
+            )}
           </div>
 
           <div>

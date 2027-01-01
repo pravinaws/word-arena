@@ -57,11 +57,24 @@ export class AuthService {
       throw new BadRequestException('Password must be at least 6 characters');
     }
 
-    const existing = await this.usersRepo.findOne({
-      where: [{ email }, { username }],
-    });
-    if (existing) {
-      throw new ConflictException('Username or email already registered');
+    const [existingUser, existingEmail] = await Promise.all([
+      this.usersRepo.findOne({ where: { username } }),
+      this.usersRepo.findOne({ where: { email } }),
+    ]);
+    if (existingUser && existingEmail) {
+      throw new ConflictException(
+        'Both username and email are already taken. Please find a new username and email.',
+      );
+    }
+    if (existingUser) {
+      throw new ConflictException(
+        `Username "@${username}" is already taken. Please find a new username.`,
+      );
+    }
+    if (existingEmail) {
+      throw new ConflictException(
+        `Email "${email}" is already registered. Please use a new email or sign in.`,
+      );
     }
 
     let referrer: User | null = null;
@@ -296,6 +309,21 @@ export class AuthService {
       updated: true,
       mustChangePassword: false,
       message: 'Custom password updated! You can now continue playing.',
+    };
+  }
+
+  async checkAvailability(usernameRaw?: string, emailRaw?: string) {
+    const username = (usernameRaw || '').trim().toLowerCase();
+    const email = (emailRaw || '').trim().toLowerCase();
+    const [uExists, eExists] = await Promise.all([
+      username.length >= 3 ? this.usersRepo.findOne({ where: { username } }) : Promise.resolve(null),
+      email.includes('@') ? this.usersRepo.findOne({ where: { email } }) : Promise.resolve(null),
+    ]);
+    return {
+      usernameAvailable: username.length >= 3 ? !uExists : null,
+      emailAvailable: email.includes('@') ? !eExists : null,
+      usernameMessage: uExists ? `Username "@${username}" is already taken — find a new one.` : null,
+      emailMessage: eExists ? `Email "${email}" is already taken — use a new email.` : null,
     };
   }
 

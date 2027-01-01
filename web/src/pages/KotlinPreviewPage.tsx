@@ -110,6 +110,12 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
   const [newCustomPass, setNewCustomPass] = useState('');
   const [confirmCustomPass, setConfirmCustomPass] = useState('');
   const [authError, setAuthError] = useState('');
+  const [availCheck, setAvailCheck] = useState<{
+    usernameAvailable: boolean | null;
+    emailAvailable: boolean | null;
+    usernameMessage: string | null;
+    emailMessage: string | null;
+  }>({ usernameAvailable: null, emailAvailable: null, usernameMessage: null, emailMessage: null });
   const [busy, setBusy] = useState(false);
 
   // Authenticated Android app state
@@ -366,6 +372,28 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (authMode !== 'register') {
+      setAvailCheck({ usernameAvailable: null, emailAvailable: null, usernameMessage: null, emailMessage: null });
+      return;
+    }
+    const u = username.trim();
+    const em = email.trim();
+    if (u.length < 3 && !em.includes('@')) {
+      setAvailCheck({ usernameAvailable: null, emailAvailable: null, usernameMessage: null, emailMessage: null });
+      return;
+    }
+    const t = window.setTimeout(() => {
+      const qs = new URLSearchParams();
+      if (u.length >= 3) qs.set('username', u);
+      if (em.includes('@')) qs.set('email', em);
+      apiRequest(`/auth/check-availability?${qs.toString()}`)
+        .then(setAvailCheck)
+        .catch(() => {});
+    }, 350);
+    return () => clearTimeout(t);
+  }, [authMode, username, email]);
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1144,25 +1172,49 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                 <>
                   <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {authMode === 'register' && (
+                      <div>
+                        <input
+                          id="android-username"
+                          name="username"
+                          className="neon-input"
+                          placeholder="Player Username"
+                          value={username}
+                          onChange={(e) => setUsername(e.target.value)}
+                          required
+                        />
+                        {availCheck.usernameMessage && (
+                          <div style={{ color: '#FF5268', fontSize: '0.72rem', fontWeight: 700, marginTop: 4 }}>
+                            ✗ {availCheck.usernameMessage}
+                          </div>
+                        )}
+                        {availCheck.usernameAvailable === true && (
+                          <div style={{ color: '#29E68C', fontSize: '0.72rem', fontWeight: 700, marginTop: 4 }}>
+                            ✓ Username available
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <div>
                       <input
-                        id="android-username"
-                        name="username"
+                        id="android-email"
+                        name="email"
                         className="neon-input"
-                        placeholder="Player Username"
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
+                        placeholder={authMode === 'login' ? 'Email or Username' : 'Email Address'}
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
                         required
                       />
-                    )}
-                    <input
-                      id="android-email"
-                      name="email"
-                      className="neon-input"
-                      placeholder={authMode === 'login' ? 'Email or Username' : 'Email Address'}
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                    />
+                      {authMode === 'register' && availCheck.emailMessage && (
+                        <div style={{ color: '#FF5268', fontSize: '0.72rem', fontWeight: 700, marginTop: 4 }}>
+                          ✗ {availCheck.emailMessage}
+                        </div>
+                      )}
+                      {authMode === 'register' && availCheck.emailAvailable === true && (
+                        <div style={{ color: '#29E68C', fontSize: '0.72rem', fontWeight: 700, marginTop: 4 }}>
+                          ✓ Email available
+                        </div>
+                      )}
+                    </div>
                     <div style={{ position: 'relative' }}>
                       <input
                         id="android-password"
@@ -1248,7 +1300,15 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                       </div>
                     )}
 
-                    <button type="submit" className="btn-neon btn-magenta" disabled={busy}>
+                    <button
+                      type="submit"
+                      className="btn-neon btn-magenta"
+                      disabled={
+                        busy ||
+                        (authMode === 'register' &&
+                          (availCheck.usernameAvailable === false || availCheck.emailAvailable === false))
+                      }
+                    >
                       <Sparkles size={15} /> {busy ? 'Please wait...' : authMode === 'login' ? 'Sign In & Play' : 'Register (+100 Coins)'}
                     </button>
                   </form>

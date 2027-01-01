@@ -38,19 +38,25 @@ export class CrosswordService implements OnModuleInit {
   }
 
   private async seedPictureClues() {
+    const uniqueVocabulary = Array.from(
+      new Map(PICTURE_VOCABULARY.map((v) => [v.word, v])).values(),
+    );
     const existingCount = await this.cluesRepo.count();
-    if (existingCount >= PICTURE_VOCABULARY.length) return;
-    await this.cluesRepo.save(
-      PICTURE_VOCABULARY.map((v) => ({
+    if (existingCount >= uniqueVocabulary.length) return;
+
+    for (const v of uniqueVocabulary) {
+      const existing = await this.cluesRepo.findOne({ where: { word: v.word } });
+      if (existing) continue;
+      await this.cluesRepo.save({
         word: v.word,
         category: v.category,
         icon: v.icon,
         clueText: v.clueText,
         colorAccent: v.colorAccent,
         approved: true,
-      })),
-    );
-    this.logger.log(`Cached ${PICTURE_VOCABULARY.length} picture clues`);
+      });
+    }
+    this.logger.log(`Cached ${uniqueVocabulary.length} picture clues`);
   }
 
   /**
