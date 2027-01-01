@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Coins,
   Crown,
@@ -37,10 +37,24 @@ function ArenaAppShell() {
   const initialPreview =
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('preview') === 'kotlin';
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.innerWidth <= 860 || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  });
   const [tab, setTab] = useState(initialPreview ? 'kotlin' : 'home');
   const [sfx, setSfx] = useState(true);
   const [music, setMusic] = useState(false);
   const [currencyPopup, setCurrencyPopup] = useState<'coins' | 'gems' | null>(null);
+
+  useEffect(() => {
+    const onResize = () => {
+      setIsMobileViewport(
+        window.innerWidth <= 860 || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent),
+      );
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   if (loading) {
     return (
@@ -48,6 +62,11 @@ function ArenaAppShell() {
         <div className="font-display text-cyan">LOADING ZYPWORD...</div>
       </div>
     );
+  }
+
+  // On any Mobile Browser / Mobile Tab, automatically display the full-screen Kotlin Mobile UI!
+  if (isMobileViewport) {
+    return <KotlinPreviewPage fullScreenMobile />;
   }
 
   if (initialPreview) {

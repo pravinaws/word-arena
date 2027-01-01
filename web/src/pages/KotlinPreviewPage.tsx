@@ -67,7 +67,7 @@ fun WordRushRootFlow(isAlreadyLoggedIn: Boolean) {
     }
 }`;
 
-export function KotlinPreviewPage() {
+export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobile?: boolean } = {}) {
   const { user, loginSuccess, refreshUser, logout } = useAuth();
 
   // 3-second animated splash state
@@ -696,12 +696,22 @@ export function KotlinPreviewPage() {
 
   return (
     <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'minmax(350px, 410px) minmax(0, 1fr)',
-        gap: 26,
-        alignItems: 'start',
-      }}
+      style={
+        fullScreenMobile
+          ? {
+              width: '100vw',
+              height: '100dvh',
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+            }
+          : {
+              display: 'grid',
+              gridTemplateColumns: 'minmax(350px, 410px) minmax(0, 1fr)',
+              gap: 26,
+              alignItems: 'start',
+            }
+      }
     >
       <WinnerPopup
         data={winnerPopup}
@@ -742,24 +752,34 @@ export function KotlinPreviewPage() {
           await loadAuthenticatedData();
         }}
       />
-      {/* Android Pixel Device Body Frame */}
+      {/* Android Device Body Frame (edge-to-edge full screen on real mobile browsers) */}
       <div
-        style={{
-          margin: '0 auto',
-          width: 390,
-          maxWidth: '100%',
-          borderRadius: 46,
-          padding: 12,
-          background: 'linear-gradient(155deg, #25335c, #0a1024 60%, #1d1638)',
-          border: '3px solid rgba(0,245,255,0.55)',
-          boxShadow: '0 28px 70px rgba(0,0,0,0.72), 0 0 42px rgba(0,245,255,0.2)',
-        }}
+        style={
+          fullScreenMobile
+            ? {
+                width: '100%',
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+              }
+            : {
+                margin: '0 auto',
+                width: 390,
+                maxWidth: '100%',
+                borderRadius: 46,
+                padding: 12,
+                background: 'linear-gradient(155deg, #25335c, #0a1024 60%, #1d1638)',
+                border: '3px solid rgba(0,245,255,0.55)',
+                boxShadow: '0 28px 70px rgba(0,0,0,0.72), 0 0 42px rgba(0,245,255,0.2)',
+              }
+        }
       >
         <div
           style={{
             background: 'radial-gradient(circle at 20% 8%, rgba(119,59,255,0.28), transparent 45%), radial-gradient(circle at 85% 15%, rgba(54,229,255,0.2), transparent 45%), #090B1A',
-            borderRadius: 36,
-            height: 760,
+            borderRadius: fullScreenMobile ? 0 : 36,
+            height: fullScreenMobile ? '100%' : 760,
+            flex: fullScreenMobile ? 1 : undefined,
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
@@ -865,24 +885,26 @@ export function KotlinPreviewPage() {
             </div>
           )}
 
-          {/* Android System Status Bar */}
-          <div
-            style={{
-              padding: '12px 20px 8px',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              fontSize: '0.72rem',
-              color: '#93a3c7',
-              flexShrink: 0,
-            }}
-          >
-            <span>23:40</span>
-            <div style={{ width: 76, height: 16, borderRadius: 999, background: '#111830' }} />
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <Wifi size={11} className="text-green" /> 5G • 100%
-            </span>
-          </div>
+          {/* Android System Status Bar (shown only inside Desktop phone simulator) */}
+          {!fullScreenMobile && (
+            <div
+              style={{
+                padding: '12px 20px 8px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: '0.72rem',
+                color: '#93a3c7',
+                flexShrink: 0,
+              }}
+            >
+              <span>23:40</span>
+              <div style={{ width: 76, height: 16, borderRadius: 999, background: '#111830' }} />
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Wifi size={11} className="text-green" /> 5G • 100%
+              </span>
+            </div>
+          )}
 
           {/* 0. 3-SECOND ANIMATED SPLASH SCREEN (WITH FLOATING COINS ANIMATION) */}
           {showSplash ? (
@@ -3119,7 +3141,8 @@ export function KotlinPreviewPage() {
         </div>
       </div>
 
-      {/* Right Panel: Kotlin Compose Architecture Inspector */}
+      {/* Right Panel: Kotlin Compose Architecture Inspector (Desktop simulator only) */}
+      {!fullScreenMobile && (
       <div className="neon-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -3170,6 +3193,7 @@ export function KotlinPreviewPage() {
           • <code>config/DeviceConfigHelper.kt</code> &amp; <code>AndroidManifest.xml</code> — <code>POST_NOTIFICATIONS</code>, <code>VIBRATE</code>, <code>ACCESS_NETWORK_STATE</code>, and device hardware inspection.
         </div>
       </div>
+      )}
     </div>
   );
 }
