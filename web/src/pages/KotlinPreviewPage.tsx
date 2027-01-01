@@ -151,6 +151,19 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
   const [lobbyErrorMsg, setLobbyErrorMsg] = useState('');
   const [status, setStatus] = useState('Connected • Live');
 
+  // Auto-hide temporary status & alert banners after 5 seconds
+  useEffect(() => {
+    if (!status) return;
+    const t = window.setTimeout(() => setStatus(''), 5000);
+    return () => clearTimeout(t);
+  }, [status]);
+
+  useEffect(() => {
+    if (!lobbyErrorMsg) return;
+    const t = window.setTimeout(() => setLobbyErrorMsg(''), 5000);
+    return () => clearTimeout(t);
+  }, [lobbyErrorMsg]);
+
   // Home live widgets inside Android frame
   const [stageMap, setStageMap] = useState<any>(null);
   const [stagePuzzle, setStagePuzzle] = useState<any>(null);
@@ -1670,22 +1683,24 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                   gap: 14,
                 }}
               >
-                <div
-                  style={{
-                    background: '#121A36',
-                    borderRadius: 12,
-                    padding: '9px 12px',
-                    color: '#FFD166',
-                    fontSize: '0.75rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    border: '1px solid rgba(255,209,102,0.22)',
-                  }}
-                >
-                  <CheckCircle2 size={14} style={{ flexShrink: 0 }} />
-                  <span>{status}</span>
-                </div>
+                {status && (
+                  <div
+                    style={{
+                      background: '#121A36',
+                      borderRadius: 12,
+                      padding: '9px 12px',
+                      color: '#FFD166',
+                      fontSize: '0.75rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      border: '1px solid rgba(255,209,102,0.22)',
+                    }}
+                  >
+                    <CheckCircle2 size={14} style={{ flexShrink: 0 }} />
+                    <span>{status}</span>
+                  </div>
+                )}
 
                 {/* TAB 0: FULL 2027 AAA HOME DASHBOARD (SYNCED WITH WEB THEME FOR MOBILE & KOTLIN) */}
                 {tab === 'home' && (

@@ -49,6 +49,19 @@ export function MultiplayerRoom() {
   const [statusMsg, setStatusMsg] = useState('');
   const [error, setError] = useState('');
 
+  // Auto-hide temporary status & alert messages after 5 seconds
+  useEffect(() => {
+    if (!statusMsg) return;
+    const t = window.setTimeout(() => setStatusMsg(''), 5000);
+    return () => clearTimeout(t);
+  }, [statusMsg]);
+
+  useEffect(() => {
+    if (!error) return;
+    const t = window.setTimeout(() => setError(''), 5000);
+    return () => clearTimeout(t);
+  }, [error]);
+
   const syncLobbies = async (query?: string) => {
     setLobbiesLoading(true);
     try {
