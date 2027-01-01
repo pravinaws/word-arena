@@ -1039,7 +1039,7 @@ export function KotlinPreviewPage() {
                 </h2>
                 <p className="text-muted" style={{ fontSize: '0.76rem' }}>
                   {authMode === 'login'
-                    ? 'Sign in with your Pro Player account to play'
+                    ? 'Sign in with your Pro Player account to play and earn money'
                     : authMode === 'register'
                     ? 'Create your Pro account (+100 Coins & 5 Daily Lives)'
                     : 'Enter your registered email to receive a 1-hour temporary password'}

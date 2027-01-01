@@ -114,7 +114,7 @@ export function AuthPage() {
             <span className="text-magenta">WORD</span>
           </h1>
           <p className="text-muted" style={{ fontSize: '0.9rem' }}>
-            2–10 Player Real-Time Multiplayer • Virtual Coins &amp; XP Only
+            Sign in with your Pro Player account to play and earn money
           </p>
         </div>
 
