@@ -1785,7 +1785,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                       </div>
                     </div>
 
-                    {/* Animated Coin-Earning Live Lobby Card on Home */}
+                    {/* BIG HEROIC LIVE MULTIPLAYER LOBBIES CARD WITH WINNING BALLOONS & COINS ANIMATION */}
                     <button
                       type="button"
                       onClick={() => {
@@ -1796,129 +1796,195 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                         position: 'relative',
                         overflow: 'hidden',
                         width: '100%',
-                        borderRadius: 18,
-                        padding: '15px 14px',
+                        minHeight: 162,
+                        borderRadius: 22,
+                        padding: '18px 16px',
                         textAlign: 'left',
                         cursor: 'pointer',
-                        background: 'linear-gradient(135deg, #1E296B, #5B21B6 55%, #0F766E)',
+                        background:
+                          'radial-gradient(circle at 82% 18%, rgba(255,202,87,0.34), transparent 48%), radial-gradient(circle at 12% 85%, rgba(54,229,255,0.28), transparent 50%), linear-gradient(135deg, #161E54, #4C1D95 52%, #0F5E59)',
                         border: '2px solid #FFCA57',
-                        boxShadow: '0 8px 26px rgba(255, 202, 87, 0.28), inset 0 1px 0 rgba(255,255,255,0.28)',
+                        boxShadow: '0 12px 34px rgba(255, 202, 87, 0.32), inset 0 2px 0 rgba(255,255,255,0.32)',
                         color: '#fff',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        gap: 12,
                       }}
                     >
-                      {/* Animated Rising Earning Coins inside Lobby Card */}
+                      {/* Animated Rising Winning Balloons, Coins & Trophies */}
                       {[
-                        { left: '14%', delay: '0s', icon: '🪙' },
-                        { left: '34%', delay: '0.45s', icon: '🪙' },
-                        { left: '56%', delay: '0.2s', icon: '💎' },
-                        { left: '76%', delay: '0.7s', icon: '🪙' },
-                        { left: '90%', delay: '0.35s', icon: '🪙' },
-                      ].map((c, idx) => (
+                        { left: '8%', delay: '0s', icon: '🎈', size: '1.55rem' },
+                        { left: '22%', delay: '0.9s', icon: '🪙', size: '1.25rem' },
+                        { left: '38%', delay: '0.4s', icon: '🎈', size: '1.4rem' },
+                        { left: '54%', delay: '1.4s', icon: '🏆', size: '1.2rem' },
+                        { left: '70%', delay: '0.2s', icon: '🎈', size: '1.6rem' },
+                        { left: '84%', delay: '1.1s', icon: '💎', size: '1.25rem' },
+                        { left: '92%', delay: '0.6s', icon: '🪙', size: '1.2rem' },
+                      ].map((b, idx) => (
                         <span
-                          key={`lob-coin-${idx}`}
-                          className="coin-float"
+                          key={`lob-balloon-${idx}`}
+                          className="balloon-float"
                           style={{
-                            left: c.left,
-                            bottom: 4,
-                            animationDelay: c.delay,
-                            fontSize: '1.15rem',
-                            filter: 'drop-shadow(0 0 8px rgba(255,202,87,0.85))',
+                            left: b.left,
+                            bottom: -6,
+                            animationDelay: b.delay,
+                            fontSize: b.size,
+                            filter: 'drop-shadow(0 0 10px rgba(255,202,87,0.8))',
                           }}
                         >
-                          {c.icon}
+                          {b.icon}
                         </span>
                       ))}
-                      <div style={{ position: 'relative', zIndex: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                        <div>
-                          <div style={{ fontSize: '0.62rem', color: '#FFCA57', fontWeight: 900, letterSpacing: '0.1em' }}>
-                            🔥 LIVE MULTIPLAYER LOBBIES ({openLobbies.length} OPEN)
-                          </div>
-                          <div className="font-display" style={{ fontSize: '1.02rem', margin: '3px 0' }}>
-                            ENTER LOBBY &amp; WIN COINS
-                          </div>
-                          <div style={{ fontSize: '0.66rem', color: '#D8E4FF' }}>
-                            3–10 Players • Up to 5,00,000C Entry • Instant Payout
-                          </div>
-                        </div>
-                        <div
+
+                      <div style={{ position: 'relative', zIndex: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <span
+                          className="badge-pill"
                           style={{
-                            width: 42,
-                            height: 42,
-                            borderRadius: 14,
+                            background: 'rgba(9, 11, 26, 0.65)',
+                            border: '1px solid rgba(41, 230, 140, 0.65)',
+                            color: '#29E68C',
+                            fontSize: '0.66rem',
+                            padding: '4px 10px',
+                          }}
+                        >
+                          <span className="live-pulse-dot" /> {openLobbies.length || 5} LIVE LOBBIES
+                        </span>
+                        <span
+                          className="badge-pill"
+                          style={{
+                            background: 'rgba(255, 202, 87, 0.22)',
+                            border: '1px solid rgba(255, 202, 87, 0.65)',
+                            color: '#FFCA57',
+                            fontSize: '0.64rem',
+                            padding: '4px 9px',
+                          }}
+                        >
+                          🏆 WIN BIG COINS
+                        </span>
+                      </div>
+
+                      <div style={{ position: 'relative', zIndex: 2 }}>
+                        <div className="font-display" style={{ fontSize: '1.22rem', lineHeight: 1.15, textShadow: '0 2px 10px rgba(0,0,0,0.55)' }}>
+                          LIVE MULTIPLAYER LOBBIES
+                        </div>
+                        <div style={{ fontSize: '0.72rem', color: '#E2ECFF', marginTop: 4, fontWeight: 600 }}>
+                          3–10 Live Players • Up to 5,00,000C Entry • Play Until Solved
+                        </div>
+                      </div>
+
+                      <div style={{ position: 'relative', zIndex: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontSize: '0.66rem', color: '#A5F3FC', fontWeight: 800 }}>
+                          ⚡ Instant Winner Payout
+                        </span>
+                        <span
+                          className="shimmer-btn"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            padding: '7px 14px',
+                            borderRadius: 12,
                             background: 'linear-gradient(160deg, #FFD66B, #F59E0B)',
                             color: '#1A1002',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
                             fontWeight: 900,
-                            flexShrink: 0,
+                            fontSize: '0.76rem',
                             boxShadow: '0 4px 0 #9A4E04',
                           }}
                         >
-                          <Play size={18} />
-                        </div>
+                          <Play size={14} /> JOIN LOBBY
+                        </span>
                       </div>
                     </button>
 
-                    {/* 2. 4 Unique 3D Game Mode Cards */}
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
-                      <button
-                        type="button"
-                        className="game-tile-3d tile-gold"
-                        style={{ padding: '11px 10px' }}
-                        onClick={() => {
-                          soundEngine.click();
-                          setAndroidGameMode('crossword');
-                          setTab('puzzle');
-                        }}
-                      >
-                        <div style={{ fontSize: '1.25rem', marginBottom: 2 }}>🎨</div>
-                        <div className="font-display" style={{ fontSize: '0.78rem' }}>CROSSWORD</div>
-                        <div style={{ fontSize: '0.62rem', opacity: 0.88, fontWeight: 700 }}>Live Solo &amp; MP Boards</div>
-                      </button>
-
-                      <button
-                        type="button"
-                        className="game-tile-3d tile-purple"
-                        style={{ padding: '11px 10px' }}
-                        onClick={() => {
-                          soundEngine.click();
-                          setAndroidGameMode('catalog');
-                          setTab('puzzle');
-                        }}
-                      >
-                        <div style={{ fontSize: '1.25rem', marginBottom: 2 }}>🎮</div>
-                        <div className="font-display" style={{ fontSize: '0.76rem' }}>ALL 10 GAMES</div>
-                        <div style={{ fontSize: '0.62rem', opacity: 0.92 }}>Chain • Rush • Missing</div>
-                      </button>
-
-                      <button
-                        type="button"
-                        className="game-tile-3d tile-blue"
-                        style={{ padding: '11px 10px' }}
-                        onClick={() => {
-                          soundEngine.click();
-                          setTab('arena');
-                        }}
-                      >
-                        <div style={{ fontSize: '1.25rem', marginBottom: 2 }}>👑</div>
-                        <div className="font-display" style={{ fontSize: '0.78rem' }}>ARENA LOBBY</div>
-                        <div style={{ fontSize: '0.62rem', opacity: 0.92 }}>3–10 &amp; 1v1 Matches</div>
-                      </button>
-
-                      <button
-                        type="button"
-                        className="game-tile-3d tile-green"
-                        style={{ padding: '11px 10px' }}
-                        onClick={() => {
-                          soundEngine.click();
-                          setTab('ranks');
-                        }}
-                      >
-                        <div style={{ fontSize: '1.25rem', marginBottom: 2 }}>🏆</div>
-                        <div className="font-display" style={{ fontSize: '0.78rem' }}>DAILY RANKS</div>
-                        <div style={{ fontSize: '0.62rem', opacity: 0.88, fontWeight: 700 }}>Live Top Podium</div>
-                      </button>
+                    {/* 2. 4 Unique Gaming-Style 3D Mode Cards with Textured Backgrounds & Watermarks */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                      {[
+                        {
+                          icon: '🎨',
+                          title: 'CROSSWORD',
+                          sub: 'Live Solo & MP Boards',
+                          tag: '18K+ WORDS',
+                          tile: 'tile-gold',
+                          bg: 'radial-gradient(circle at 85% 20%, rgba(255,255,255,0.38), transparent 48%), linear-gradient(155deg, #FFD66B, #F59E0B 62%, #B45309)',
+                          onClick: () => {
+                            setAndroidGameMode('crossword');
+                            setTab('puzzle');
+                          },
+                        },
+                        {
+                          icon: '🎮',
+                          title: 'ALL 10 GAMES',
+                          sub: 'Chain • Rush • Missing',
+                          tag: 'TOP 10',
+                          tile: 'tile-purple',
+                          bg: 'radial-gradient(circle at 85% 20%, rgba(255,255,255,0.28), transparent 48%), linear-gradient(155deg, #A78BFA, #773BFF 62%, #4C1D95)',
+                          onClick: () => {
+                            setAndroidGameMode('catalog');
+                            setTab('puzzle');
+                          },
+                        },
+                        {
+                          icon: '👑',
+                          title: 'ARENA LOBBY',
+                          sub: '3–10 & 1v1 Matches',
+                          tag: `${openLobbies.length || 5} LIVE`,
+                          tile: 'tile-blue',
+                          bg: 'radial-gradient(circle at 85% 20%, rgba(255,255,255,0.3), transparent 48%), linear-gradient(155deg, #36E5FF, #2563EB 62%, #1E3A8A)',
+                          onClick: () => setTab('arena'),
+                        },
+                        {
+                          icon: '🏆',
+                          title: 'DAILY RANKS',
+                          sub: 'Live Top Podium',
+                          tag: 'INDIA',
+                          tile: 'tile-green',
+                          bg: 'radial-gradient(circle at 85% 20%, rgba(255,255,255,0.3), transparent 48%), linear-gradient(155deg, #42F5A1, #16A34A 62%, #14532D)',
+                          onClick: () => setTab('ranks'),
+                        },
+                      ].map((c) => (
+                        <button
+                          key={c.title}
+                          type="button"
+                          className={`game-tile-3d ${c.tile} gaming-card-texture`}
+                          style={{
+                            padding: '13px 11px',
+                            minHeight: 106,
+                            background: c.bg,
+                            position: 'relative',
+                            overflow: 'hidden',
+                          }}
+                          onClick={() => {
+                            soundEngine.click();
+                            c.onClick();
+                          }}
+                        >
+                          {/* Subtle Big Watermark Background Emblem */}
+                          <span
+                            style={{
+                              position: 'absolute',
+                              right: -6,
+                              bottom: -10,
+                              fontSize: '3.6rem',
+                              opacity: 0.18,
+                              pointerEvents: 'none',
+                              transform: 'rotate(-10deg)',
+                            }}
+                          >
+                            {c.icon}
+                          </span>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', position: 'relative', zIndex: 2 }}>
+                            <span style={{ fontSize: '1.45rem', lineHeight: 1 }}>{c.icon}</span>
+                            <span style={{ fontSize: '0.56rem', fontWeight: 900, padding: '2px 6px', borderRadius: 999, background: 'rgba(9,11,26,0.38)', color: '#fff' }}>
+                              {c.tag}
+                            </span>
+                          </div>
+                          <div style={{ position: 'relative', zIndex: 2, marginTop: 8 }}>
+                            <div className="font-display" style={{ fontSize: '0.82rem', fontWeight: 900 }}>{c.title}</div>
+                            <div style={{ fontSize: '0.62rem', opacity: 0.92, fontWeight: 700, marginTop: 1 }}>{c.sub}</div>
+                          </div>
+                        </button>
+                      ))}
                     </div>
 
                     {/* 3. 10,000-Level Progressive Stage Chain */}

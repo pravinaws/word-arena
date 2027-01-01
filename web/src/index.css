@@ -502,3 +502,46 @@ body {
   animation: shimmerSweep 2.4s infinite linear;
   pointer-events: none;
 }
+
+/* Rising Celebration Balloons & Winning Orbs for Live Multiplayer Hero Card */
+@keyframes balloonFloat {
+  0% { transform: translateY(36px) translateX(0px) scale(0.7) rotate(-6deg); opacity: 0; }
+  18% { opacity: 0.95; }
+  50% { transform: translateY(-48px) translateX(10px) scale(1.06) rotate(6deg); opacity: 0.92; }
+  85% { opacity: 0.65; }
+  100% { transform: translateY(-135px) translateX(-8px) scale(1.12) rotate(-5deg); opacity: 0; }
+}
+
+.balloon-float {
+  position: absolute;
+  pointer-events: none;
+  animation: balloonFloat 3.6s ease-in-out infinite;
+  z-index: 1;
+}
+
+@keyframes livePulseDot {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(41, 230, 140, 0.75); }
+  50% { transform: scale(1.22); box-shadow: 0 0 0 6px rgba(41, 230, 140, 0); }
+}
+
+.live-pulse-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #29E68C;
+  animation: livePulseDot 1.6s infinite ease-in-out;
+}
+
+/* Layered Gaming Texture Background for 3D Game Cards */
+.gaming-card-texture {
+  background-image:
+    radial-gradient(circle at 85% 20%, rgba(255, 255, 255, 0.22), transparent 45%),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.05) 0px,
+      rgba(255, 255, 255, 0.05) 2px,
+      transparent 2px,
+      transparent 10px
+    );
+}

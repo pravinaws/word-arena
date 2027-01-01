@@ -253,74 +253,162 @@ export function HomeDashboard({ onNavigate }: { onNavigate: (tab: string) => voi
           padding: '20px 24px',
           textAlign: 'left',
           cursor: 'pointer',
-          background: 'linear-gradient(135deg, #1E296B, #5B21B6 55%, #0F766E)',
+          minHeight: 192,
+          padding: '26px 28px',
+          borderRadius: 24,
+          background:
+            'radial-gradient(circle at 82% 18%, rgba(255,202,87,0.34), transparent 46%), radial-gradient(circle at 12% 85%, rgba(54,229,255,0.28), transparent 50%), linear-gradient(135deg, #161E54, #4C1D95 52%, #0F5E59)',
           border: '2px solid #FFCA57',
-          boxShadow: '0 12px 32px rgba(255, 202, 87, 0.25), inset 0 1px 0 rgba(255,255,255,0.28)',
+          boxShadow: '0 16px 40px rgba(255, 202, 87, 0.3), inset 0 2px 0 rgba(255,255,255,0.32)',
           color: '#fff',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          gap: 14,
         }}
       >
         {[
-          { left: '10%', delay: '0s', icon: '🪙' },
-          { left: '28%', delay: '0.4s', icon: '🪙' },
-          { left: '48%', delay: '0.15s', icon: '💎' },
-          { left: '68%', delay: '0.65s', icon: '🪙' },
-          { left: '84%', delay: '0.3s', icon: '🪙' },
-          { left: '94%', delay: '0.8s', icon: '✨' },
-        ].map((c, idx) => (
+          { left: '6%', delay: '0s', icon: '🎈', size: '1.8rem' },
+          { left: '18%', delay: '0.8s', icon: '🪙', size: '1.4rem' },
+          { left: '32%', delay: '0.35s', icon: '🎈', size: '1.65rem' },
+          { left: '48%', delay: '1.2s', icon: '🏆', size: '1.45rem' },
+          { left: '64%', delay: '0.2s', icon: '🎈', size: '1.85rem' },
+          { left: '78%', delay: '1.0s', icon: '💎', size: '1.45rem' },
+          { left: '90%', delay: '0.55s', icon: '🪙', size: '1.45rem' },
+        ].map((b, idx) => (
           <span
-            key={`web-lob-coin-${idx}`}
-            className="coin-float"
+            key={`web-lob-balloon-${idx}`}
+            className="balloon-float"
             style={{
-              left: c.left,
-              bottom: 6,
-              animationDelay: c.delay,
-              fontSize: '1.35rem',
-              filter: 'drop-shadow(0 0 10px rgba(255,202,87,0.85))',
+              left: b.left,
+              bottom: -6,
+              animationDelay: b.delay,
+              fontSize: b.size,
+              filter: 'drop-shadow(0 0 12px rgba(255,202,87,0.85))',
             }}
           >
-            {c.icon}
+            {b.icon}
           </span>
         ))}
-        <div style={{ position: 'relative', zIndex: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+        <div style={{ position: 'relative', zIndex: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <span
+            className="badge-pill"
+            style={{
+              background: 'rgba(9, 11, 26, 0.65)',
+              border: '1px solid rgba(41, 230, 140, 0.65)',
+              color: '#29E68C',
+              fontSize: '0.74rem',
+              padding: '5px 12px',
+            }}
+          >
+            <span className="live-pulse-dot" /> {openMatches.length || 5} LIVE MULTIPLAYER LOBBIES OPEN
+          </span>
+          <span
+            className="badge-pill"
+            style={{
+              background: 'rgba(255, 202, 87, 0.22)',
+              border: '1px solid rgba(255, 202, 87, 0.65)',
+              color: '#FFCA57',
+              fontSize: '0.72rem',
+            }}
+          >
+            🏆 PLAY UNTIL SOLVED • INSTANT PAYOUT
+          </span>
+        </div>
+
+        <div style={{ position: 'relative', zIndex: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 16 }}>
           <div>
-            <div style={{ fontSize: '0.72rem', color: '#FFCA57', fontWeight: 900, letterSpacing: '0.1em' }}>
-              🔥 LIVE MULTIPLAYER CROSSWORD LOBBIES ({openMatches.length || 5} LIVE)
+            <div className="font-display" style={{ fontSize: '1.65rem', margin: '2px 0 6px', textShadow: '0 2px 14px rgba(0,0,0,0.55)' }}>
+              ENTER LIVE LOBBY &amp; WIN COINS
             </div>
-            <div className="font-display" style={{ fontSize: '1.3rem', margin: '4px 0' }}>
-              ENTER LIVE LOBBY &amp; EARN COINS
-            </div>
-            <div style={{ fontSize: '0.82rem', color: '#D8E4FF' }}>
-              3–10 Players • Custom Entry up to 5,00,000 Coins • Instant Winner Payout
+            <div style={{ fontSize: '0.9rem', color: '#E2ECFF', fontWeight: 600 }}>
+              3–10 Live Players • Custom Entry up to 5,00,000 Coins • 18,600+ Non-Repeating Words
             </div>
           </div>
-          <span className="btn-neon btn-gold" style={{ pointerEvents: 'none' }}>
-            Enter Lobby →
+          <span className="btn-neon btn-gold shimmer-btn" style={{ pointerEvents: 'none', padding: '12px 22px', fontSize: '0.95rem' }}>
+            Enter Live Lobby →
           </span>
         </div>
       </button>
 
-      {/* 4 Unique Game Mode Cards (zero duplicates with Home/Wallet nav) */}
+      {/* 4 Unique Gaming-Style 3D Mode Cards with Textured Backgrounds & Watermarks */}
       <div className="grid-4">
         {[
-          { id: 'crossword', icon: '🎨', title: 'Crossword', desc: 'Live Solo & MP Boards', tile: 'tile-gold' },
-          { id: 'games', icon: '🎮', title: 'All 10 Games', desc: 'Chain • Rush • Missing', tile: 'tile-purple' },
-          { id: 'multiplayer', icon: '👑', title: 'Arena Lobby', desc: '3–10 & 1v1 Matches', tile: 'tile-blue' },
-          { id: 'leaderboard', icon: '🏆', title: 'Daily Ranks', desc: 'Live Top Podium', tile: 'tile-green' },
+          {
+            id: 'crossword',
+            icon: '🎨',
+            title: 'Crossword',
+            desc: 'Live Solo & MP Boards',
+            tag: '18K+ WORDS',
+            tile: 'tile-gold',
+            bg: 'radial-gradient(circle at 85% 20%, rgba(255,255,255,0.38), transparent 48%), linear-gradient(155deg, #FFD66B, #F59E0B 62%, #B45309)',
+          },
+          {
+            id: 'games',
+            icon: '🎮',
+            title: 'All 10 Games',
+            desc: 'Chain • Rush • Missing',
+            tag: 'TOP 10',
+            tile: 'tile-purple',
+            bg: 'radial-gradient(circle at 85% 20%, rgba(255,255,255,0.28), transparent 48%), linear-gradient(155deg, #A78BFA, #773BFF 62%, #4C1D95)',
+          },
+          {
+            id: 'multiplayer',
+            icon: '👑',
+            title: 'Arena Lobby',
+            desc: '3–10 & 1v1 Matches',
+            tag: `${openMatches.length || 5} LIVE`,
+            tile: 'tile-blue',
+            bg: 'radial-gradient(circle at 85% 20%, rgba(255,255,255,0.3), transparent 48%), linear-gradient(155deg, #36E5FF, #2563EB 62%, #1E3A8A)',
+          },
+          {
+            id: 'leaderboard',
+            icon: '🏆',
+            title: 'Daily Ranks',
+            desc: 'Live Top Podium',
+            tag: 'INDIA',
+            tile: 'tile-green',
+            bg: 'radial-gradient(circle at 85% 20%, rgba(255,255,255,0.3), transparent 48%), linear-gradient(155deg, #42F5A1, #16A34A 62%, #14532D)',
+          },
         ].map((card) => (
           <button
             key={card.id}
             type="button"
-            className={`game-tile-3d ${card.tile}`}
-            style={{ padding: '16px 18px', display: 'flex', alignItems: 'center', gap: 14 }}
+            className={`game-tile-3d ${card.tile} gaming-card-texture`}
+            style={{
+              padding: '18px 18px',
+              minHeight: 122,
+              background: card.bg,
+              position: 'relative',
+              overflow: 'hidden',
+            }}
             onClick={() => {
               soundEngine.click();
               onNavigate(card.id);
             }}
           >
-            <span style={{ fontSize: '2rem', lineHeight: 1 }}>{card.icon}</span>
-            <div>
-              <div className="font-display" style={{ fontSize: '1.02rem' }}>{card.title}</div>
-              <div style={{ fontSize: '0.76rem', opacity: 0.9, marginTop: 2, fontWeight: 600 }}>{card.desc}</div>
+            <span
+              style={{
+                position: 'absolute',
+                right: -6,
+                bottom: -12,
+                fontSize: '4.2rem',
+                opacity: 0.18,
+                pointerEvents: 'none',
+                transform: 'rotate(-10deg)',
+              }}
+            >
+              {card.icon}
+            </span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', position: 'relative', zIndex: 2 }}>
+              <span style={{ fontSize: '2rem', lineHeight: 1 }}>{card.icon}</span>
+              <span style={{ fontSize: '0.64rem', fontWeight: 900, padding: '3px 8px', borderRadius: 999, background: 'rgba(9,11,26,0.4)', color: '#fff' }}>
+                {card.tag}
+              </span>
+            </div>
+            <div style={{ position: 'relative', zIndex: 2, marginTop: 10 }}>
+              <div className="font-display" style={{ fontSize: '1.08rem' }}>{card.title}</div>
+              <div style={{ fontSize: '0.78rem', opacity: 0.92, marginTop: 2, fontWeight: 700 }}>{card.desc}</div>
             </div>
           </button>
         ))}
