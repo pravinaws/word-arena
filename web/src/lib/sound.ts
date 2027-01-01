@@ -157,8 +157,20 @@ class NeonSoundEngine {
 
   private startMusicLoop() {
     if (typeof window === 'undefined' || this.musicInterval !== null) return;
-    const bass = [110, 110, 130.81, 146.83, 164.81, 146.83, 130.81, 98];
-    const arp = [440, 523.25, 659.25, 587.33, 659.25, 783.99, 659.25, 523.25];
+    // 32-step (4-bar Am -> F -> C -> G) upbeat Neon Arcade Soundtrack
+    const bass = [
+      110.0, 110.0, 164.81, 110.0, 130.81, 110.0, 146.83, 130.81, // Am
+      87.31, 87.31, 130.81, 87.31, 110.0, 87.31, 130.81, 110.0,   // F
+      130.81, 130.81, 196.0, 130.81, 164.81, 130.81, 196.0, 164.81, // C
+      98.0, 98.0, 146.83, 98.0, 123.47, 98.0, 146.83, 123.47,     // G
+    ];
+    const arp = [
+      440.0, 523.25, 659.25, 523.25, 783.99, 659.25, 523.25, 659.25, // Am
+      349.23, 440.0, 523.25, 440.0, 659.25, 523.25, 440.0, 523.25,   // F
+      523.25, 659.25, 783.99, 659.25, 1046.5, 783.99, 659.25, 783.99, // C
+      392.0, 493.88, 587.33, 493.88, 783.99, 587.33, 493.88, 587.33, // G
+    ];
+    const pads = [220.0, 174.61, 261.63, 196.0];
     let step = 0;
     this.musicInterval = window.setInterval(() => {
       if (!this.musicEnabled || this.musicVolume <= 0.01) return;
@@ -166,33 +178,49 @@ class NeonSoundEngine {
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       const volScale = this.musicVolume;
+      const idx = step % 32;
 
-      // Warm triangle bass
+      // Warm rhythmic triangle bass
       const bOsc = ctx.createOscillator();
       const bGain = ctx.createGain();
       bOsc.type = 'triangle';
-      bOsc.frequency.setValueAtTime(bass[step % bass.length], now);
-      bGain.gain.setValueAtTime(0.032 * volScale, now);
-      bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      bOsc.frequency.setValueAtTime(bass[idx], now);
+      bGain.gain.setValueAtTime(0.03 * volScale, now);
+      bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
       bOsc.connect(bGain);
       bGain.connect(ctx.destination);
       bOsc.start(now);
-      bOsc.stop(now + 0.34);
+      bOsc.stop(now + 0.3);
 
-      // Soft sine neon arpeggio
+      // Sparkling melodic sine arpeggio
       const aOsc = ctx.createOscillator();
       const aGain = ctx.createGain();
       aOsc.type = 'sine';
-      aOsc.frequency.setValueAtTime(arp[step % arp.length], now + 0.04);
-      aGain.gain.setValueAtTime(0.018 * volScale, now + 0.04);
-      aGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      aOsc.frequency.setValueAtTime(arp[idx], now + 0.03);
+      aGain.gain.setValueAtTime(0.017 * volScale, now + 0.03);
+      aGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
       aOsc.connect(aGain);
       aGain.connect(ctx.destination);
-      aOsc.start(now + 0.04);
-      aOsc.stop(now + 0.28);
+      aOsc.start(now + 0.03);
+      aOsc.stop(now + 0.26);
+
+      // Soft dreamy chord pad on the downbeat of each bar
+      if (idx % 8 === 0) {
+        const pOsc = ctx.createOscillator();
+        const pGain = ctx.createGain();
+        pOsc.type = 'sine';
+        pOsc.frequency.setValueAtTime(pads[Math.floor(idx / 8) % pads.length], now);
+        pGain.gain.setValueAtTime(0.001, now);
+        pGain.gain.linearRampToValueAtTime(0.014 * volScale, now + 0.25);
+        pGain.gain.exponentialRampToValueAtTime(0.001, now + 1.9);
+        pOsc.connect(pGain);
+        pGain.connect(ctx.destination);
+        pOsc.start(now);
+        pOsc.stop(now + 1.95);
+      }
 
       step++;
-    }, 320);
+    }, 280);
   }
 
   private stopMusicLoop() {
@@ -247,6 +275,11 @@ class NeonSoundEngine {
     this.lastSpecialSfxAt = Date.now();
     this.playTone(987.77, 0.08, 'sine', 0.09, 0);
     this.playTone(1318.51, 0.16, 'triangle', 0.08, 65);
+  }
+
+  /** Subtle pitch-rising tick during animated coin count-up */
+  coinTick(step = 0) {
+    this.playTone(900 + Math.min(step, 12) * 55, 0.045, 'triangle', 0.045);
   }
 
   /** Sparkling coin cascade when earning or depositing coins */

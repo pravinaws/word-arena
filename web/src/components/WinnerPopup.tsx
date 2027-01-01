@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { Coins, Gem, ShieldAlert, Sparkles, Trophy } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Coins, Gem, ShieldAlert, Sparkles, Trophy, Zap } from 'lucide-react';
 import { soundEngine } from '../lib/sound';
 
 export interface SolvedCrosswordWord {
@@ -22,17 +22,17 @@ export interface WinnerPopupData {
   actionLabel?: string;
 }
 
-const BLAST_PARTICLES = Array.from({ length: 24 }).map((_, i) => {
-  const angle = (i / 24) * Math.PI * 2;
-  const dist = 120 + (i % 3) * 48;
+const BLAST_PARTICLES = Array.from({ length: 32 }).map((_, i) => {
+  const angle = (i / 32) * Math.PI * 2;
+  const dist = 125 + (i % 4) * 44;
   const colors = ['#FFCA57', '#36E5FF', '#FF2E97', '#29E68C', '#9D6BFF', '#FFFBEB'];
-  const icons = ['✨', '🪙', '💎', '🎉', '⭐', '🔥'];
+  const icons = ['✨', '🪙', '💎', '🎉', '⭐', '🔥', '👑', '⚡'];
   return {
     tx: Math.round(Math.cos(angle) * dist),
     ty: Math.round(Math.sin(angle) * dist),
     color: colors[i % colors.length],
     icon: icons[i % icons.length],
-    delay: `${(i % 6) * 0.04}s`,
+    delay: `${(i % 8) * 0.045}s`,
   };
 });
 
@@ -43,26 +43,81 @@ export function WinnerPopup({
   data: WinnerPopupData | null;
   onClose: () => void;
 }) {
+  const [displayCoins, setDisplayCoins] = useState(0);
+  const [stage, setStage] = useState(0); // 0=blast, 1=trophy+title, 2=rewards+words, 3=cta
+
   useEffect(() => {
-    if (!data) return;
+    if (!data) {
+      setDisplayCoins(0);
+      setStage(0);
+      return;
+    }
+
+    setStage(0);
+    setDisplayCoins(0);
+
+    const timers: number[] = [];
+
     if (data.isLoser) {
       soundEngine.loss();
+      timers.push(window.setTimeout(() => setStage(1), 140));
+      timers.push(window.setTimeout(() => setStage(2), 340));
+      timers.push(window.setTimeout(() => setStage(3), 520));
+      setDisplayCoins(data.coinsAwarded);
     } else {
+      // Staged AAA Victory Blast Sequence with rhythmic delays
       soundEngine.blast();
-      soundEngine.victory();
-      setTimeout(() => soundEngine.coinEarn(), 420);
+      timers.push(
+        window.setTimeout(() => {
+          setStage(1);
+          soundEngine.victory();
+        }, 180),
+      );
+      timers.push(
+        window.setTimeout(() => {
+          setStage(2);
+          // Smooth animated rolling coin counter
+          const target = Math.max(0, data.coinsAwarded);
+          if (target > 0) {
+            const steps = 16;
+            let tick = 0;
+            const iv = window.setInterval(() => {
+              tick++;
+              const nextVal = Math.round((target * tick) / steps);
+              setDisplayCoins(nextVal);
+              if (tick % 2 === 0) soundEngine.coinTick(tick);
+              if (tick >= steps) {
+                clearInterval(iv);
+                setDisplayCoins(target);
+                soundEngine.coinEarn();
+              }
+            }, 42);
+            timers.push(iv as unknown as number);
+          } else {
+            soundEngine.coinEarn();
+          }
+        }, 380),
+      );
+      timers.push(window.setTimeout(() => setStage(3), 720));
     }
+
+    return () => {
+      timers.forEach((t) => {
+        clearTimeout(t);
+        clearInterval(t);
+      });
+    };
   }, [data]);
 
   if (!data) return null;
 
   const floatingCoins = [
-    { left: '12%', delay: '0s' },
-    { left: '26%', delay: '0.25s' },
-    { left: '42%', delay: '0.1s' },
-    { left: '58%', delay: '0.35s' },
-    { left: '74%', delay: '0.18s' },
-    { left: '86%', delay: '0.42s' },
+    { left: '10%', delay: '0s' },
+    { left: '24%', delay: '0.28s' },
+    { left: '40%', delay: '0.12s' },
+    { left: '56%', delay: '0.38s' },
+    { left: '72%', delay: '0.2s' },
+    { left: '86%', delay: '0.46s' },
   ];
 
   return (
@@ -71,19 +126,25 @@ export function WinnerPopup({
         position: 'fixed',
         inset: 0,
         zIndex: 1000,
-        background: 'rgba(2, 4, 12, 0.92)',
-        backdropFilter: 'blur(12px)',
+        background: 'rgba(2, 4, 12, 0.93)',
+        backdropFilter: 'blur(14px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         padding: 20,
       }}
-      onClick={onClose}
+      onClick={stage >= 2 ? onClose : undefined}
     >
-      {/* Radial Shockwave Blast Ring (for winner celebration) */}
-      {!data.isLoser && <div className="blast-shockwave" />}
+      {/* Controlled Neon Flash & Double Radial Shockwave Blast Ring */}
+      {!data.isLoser && (
+        <>
+          <div className="blast-flash-overlay" />
+          <div className="blast-shockwave" />
+          <div className="blast-shockwave" style={{ animationDelay: '0.18s', borderColor: '#36E5FF' }} />
+        </>
+      )}
 
-      {/* 24 Exploding Neon Confetti & Coin Blast Particles */}
+      {/* 32 Exploding Neon Confetti & Coin Blast Particles */}
       {!data.isLoser && (
         <div style={{ position: 'fixed', left: '50%', top: '50%', pointerEvents: 'none', zIndex: 1001 }}>
           {BLAST_PARTICLES.map((p, idx) => (
@@ -109,20 +170,20 @@ export function WinnerPopup({
         className="neon-card pulse-glow winner-popup-card"
         style={{
           position: 'relative',
-          maxWidth: 450,
+          maxWidth: 460,
           width: '100%',
           padding: '28px 24px',
           textAlign: 'center',
           overflow: 'hidden',
           border: data.isLoser ? '2px solid rgba(54, 229, 255, 0.65)' : '2px solid var(--neon-gold)',
-          background: 'linear-gradient(165deg, #070A16, #0C1022 65%, #05070F)',
+          background: 'linear-gradient(165deg, #090D1F, #0E1530 62%, #050814)',
           boxShadow: data.isLoser
-            ? '0 0 46px rgba(54, 229, 255, 0.25), 0 24px 64px rgba(0, 0, 0, 0.92)'
-            : '0 0 60px rgba(255, 202, 87, 0.35), 0 24px 64px rgba(0, 0, 0, 0.92)',
+            ? '0 0 48px rgba(54, 229, 255, 0.25), 0 24px 64px rgba(0, 0, 0, 0.92)'
+            : '0 0 70px rgba(255, 202, 87, 0.38), 0 24px 64px rgba(0, 0, 0, 0.92)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Animated Floating Winning Coins */}
+        {/* Animated Floating Winning Coins & Gems */}
         {!data.isLoser &&
           floatingCoins.map((c, idx) => (
             <div
@@ -130,7 +191,7 @@ export function WinnerPopup({
               className="coin-float"
               style={{
                 left: c.left,
-                bottom: 30,
+                bottom: 28,
                 animationDelay: c.delay,
                 color: idx % 2 === 0 ? 'var(--neon-gold)' : 'var(--neon-cyan)',
                 fontSize: '1.35rem',
@@ -140,18 +201,22 @@ export function WinnerPopup({
             </div>
           ))}
 
+        {/* Stage 1: Elastic Trophy / Shield Icon */}
         <div
+          className={!data.isLoser ? 'trophy-bounce' : undefined}
           style={{
             marginBottom: 10,
+            opacity: stage >= 1 ? 1 : 0,
+            transition: 'opacity 0.25s ease',
             filter: data.isLoser
               ? 'drop-shadow(0 0 16px rgba(255,82,104,0.65))'
-              : 'drop-shadow(0 0 18px rgba(255,202,87,0.75))',
+              : 'drop-shadow(0 0 22px rgba(255,202,87,0.85))',
           }}
         >
           {data.isLoser ? (
-            <ShieldAlert size={54} className="text-red" />
+            <ShieldAlert size={56} className="text-red" />
           ) : (
-            <Trophy size={54} className="text-gold" />
+            <Trophy size={58} className="text-gold" />
           )}
         </div>
 
@@ -186,8 +251,8 @@ export function WinnerPopup({
         <div
           className="font-display"
           style={{
-            fontSize: '0.78rem',
-            letterSpacing: '0.16em',
+            fontSize: '0.82rem',
+            letterSpacing: '0.18em',
             color: data.isLoser ? 'var(--neon-red)' : 'var(--neon-cyan)',
           }}
         >
@@ -195,20 +260,20 @@ export function WinnerPopup({
         </div>
         <h2
           className={`font-display ${data.isLoser ? 'text-cyan' : 'text-gold'}`}
-          style={{ fontSize: '1.6rem', margin: '6px 0 6px' }}
+          style={{ fontSize: '1.75rem', margin: '6px 0 6px', textShadow: data.isLoser ? '0 0 14px rgba(54,229,255,0.4)' : '0 0 18px rgba(255,202,87,0.5)' }}
         >
           {data.isLoser ? `WINNER: ${data.winnerName}` : `${data.winnerName} WINS!`}
         </h2>
-        <p className="text-muted" style={{ fontSize: '0.84rem', marginBottom: data.isLoser ? 8 : 16 }}>
+        <p className="text-muted" style={{ fontSize: '0.88rem', marginBottom: data.isLoser ? 8 : 16 }}>
           {data.subtitle}
         </p>
         {data.isLoser && (
-          <p style={{ fontSize: '0.76rem', color: '#98B4E8', marginBottom: 14 }}>
-            Nice try! Review the solved words below and jump into the next lobby.
+          <p style={{ fontSize: '0.78rem', color: '#98B4E8', marginBottom: 14 }}>
+            Great effort! Review the winning words below and challenge the next lobby.
           </p>
         )}
 
-        {/* Winning Coins & Gems */}
+        {/* Stage 2: Animated Rolling Coins, Gems & XP Pills */}
         <div
           style={{
             display: 'flex',
@@ -216,47 +281,70 @@ export function WinnerPopup({
             gap: 10,
             flexWrap: 'wrap',
             marginBottom: 16,
+            opacity: stage >= 2 ? 1 : 0,
+            transform: stage >= 2 ? 'translateY(0)' : 'translateY(10px)',
+            transition: 'all 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.1)',
           }}
         >
           <div
             style={{
-              padding: '10px 14px',
+              padding: '10px 15px',
               borderRadius: 14,
-              background: 'rgba(255,209,102,0.14)',
-              border: '1.5px solid rgba(255,209,102,0.6)',
+              background: 'rgba(255,209,102,0.16)',
+              border: '1.5px solid rgba(255,209,102,0.68)',
               display: 'flex',
               alignItems: 'center',
               gap: 7,
+              boxShadow: '0 0 20px rgba(255,202,87,0.22)',
             }}
           >
             <Coins size={18} className="text-gold" />
-            <span className="font-display text-gold" style={{ fontSize: '1.02rem' }}>
-              +{data.coinsAwarded} Coins
+            <span className="font-display text-gold" style={{ fontSize: '1.08rem' }}>
+              +{displayCoins.toLocaleString()} Coins
             </span>
           </div>
 
           {data.gemsAwarded > 0 && (
             <div
               style={{
-                padding: '10px 14px',
+                padding: '10px 15px',
                 borderRadius: 14,
-                background: 'rgba(0,245,255,0.14)',
-                border: '1.5px solid rgba(0,245,255,0.6)',
+                background: 'rgba(54,229,255,0.14)',
+                border: '1.5px solid rgba(54,229,255,0.62)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 7,
               }}
             >
               <Gem size={18} className="text-cyan" />
-              <span className="font-display text-cyan" style={{ fontSize: '1.02rem' }}>
+              <span className="font-display text-cyan" style={{ fontSize: '1.04rem' }}>
                 +{data.gemsAwarded} {data.gemsAwarded === 1 ? 'Gem' : 'Gems'}
+              </span>
+            </div>
+          )}
+
+          {data.xpAwarded && data.xpAwarded > 0 && (
+            <div
+              style={{
+                padding: '10px 14px',
+                borderRadius: 14,
+                background: 'rgba(119,59,255,0.18)',
+                border: '1.5px solid rgba(157,107,255,0.55)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Zap size={16} className="text-purple" />
+              <span className="font-display" style={{ fontSize: '0.96rem', color: '#D8B4FE' }}>
+                +{data.xpAwarded} XP
               </span>
             </div>
           )}
         </div>
 
-        {/* Correctly Solved Crossword Words Shown to All Players */}
-        {data.completedWords && data.completedWords.length > 0 && (
+        {/* Staggered Cascade of Solved Crossword Words */}
+        {data.completedWords && data.completedWords.length > 0 && stage >= 2 && (
           <div
             style={{
               background: 'rgba(255,255,255,0.04)',
@@ -266,20 +354,21 @@ export function WinnerPopup({
               marginBottom: 18,
             }}
           >
-            <div className="font-display text-green" style={{ fontSize: '0.68rem', marginBottom: 8, letterSpacing: '0.08em' }}>
+            <div className="font-display text-green" style={{ fontSize: '0.7rem', marginBottom: 8, letterSpacing: '0.1em' }}>
               ✓ SOLVED CROSSWORD WORDS
             </div>
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
-              {data.completedWords.map((cw) => (
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 7, flexWrap: 'wrap' }}>
+              {data.completedWords.map((cw, idx) => (
                 <span
                   key={cw.id}
-                  className="badge-pill"
+                  className="badge-pill word-chip-pop"
                   style={{
                     background: 'rgba(41,230,140,0.16)',
                     color: '#29E68C',
-                    border: '1px solid rgba(41,230,140,0.4)',
-                    fontSize: '0.76rem',
+                    border: '1px solid rgba(41,230,140,0.45)',
+                    fontSize: '0.78rem',
                     padding: '4px 10px',
+                    animationDelay: `${idx * 75}ms`,
                   }}
                 >
                   {cw.pictureIcon} {cw.word} ({cw.direction === 'H' ? '→' : '↓'})
@@ -289,7 +378,17 @@ export function WinnerPopup({
           </div>
         )}
 
-        <button className="btn-neon btn-gold" style={{ width: '100%' }} onClick={onClose}>
+        {/* Stage 3: Shimmering Continue CTA */}
+        <button
+          className="btn-neon btn-gold shimmer-btn"
+          style={{
+            width: '100%',
+            opacity: stage >= 3 ? 1 : 0.4,
+            transform: stage >= 3 ? 'translateY(0)' : 'translateY(6px)',
+            transition: 'all 0.28s ease',
+          }}
+          onClick={onClose}
+        >
           {data.actionLabel || 'Continue Playing →'}
         </button>
       </div>

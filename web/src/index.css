@@ -61,25 +61,33 @@ body {
 .font-display {
   font-family: 'Rajdhani', 'Orbitron', system-ui, sans-serif;
   font-weight: 800;
-  letter-spacing: 0.045em;
-  line-height: 1.2;
+  letter-spacing: 0.05em;
+  line-height: 1.22;
+  font-variant-numeric: tabular-nums;
 }
 
 .font-gaming {
   font-family: 'Rajdhani', sans-serif;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.035em;
+  font-variant-numeric: tabular-nums;
 }
 
 /* 2027 AAA Glass & 3D Beveled Game Cards */
 .neon-card {
-  background: linear-gradient(165deg, rgba(28, 36, 74, 0.92), rgba(14, 18, 40, 0.95));
-  border: 1.5px solid rgba(119, 59, 255, 0.35);
+  background: linear-gradient(165deg, rgba(30, 39, 82, 0.92), rgba(13, 18, 42, 0.96));
+  border: 1.5px solid rgba(119, 59, 255, 0.36);
   border-radius: 22px;
   backdrop-filter: blur(16px);
   box-shadow:
-    0 14px 38px rgba(0, 0, 0, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 -3px 0 rgba(0, 0, 0, 0.35);
+    0 14px 38px rgba(0, 0, 0, 0.54),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.38);
+  transition: border-color 0.2s ease, box-shadow 0.22s ease, transform 0.18s ease;
+  animation: cardReveal 0.28s cubic-bezier(0.2, 0.85, 0.3, 1) both;
+}
+
+.neon-card:hover {
+  border-color: rgba(54, 229, 255, 0.44);
 }
 
 .neon-card-magenta {
@@ -434,4 +442,63 @@ body {
   border-top-color: #36E5FF;
   border-radius: 50%;
   animation: neonSpin 0.7s linear infinite;
+}
+
+@keyframes cardReveal {
+  0% { opacity: 0; transform: translateY(8px) scale(0.985); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes trophyBounce {
+  0% { transform: scale(0.3) rotate(-14deg); opacity: 0; }
+  55% { transform: scale(1.18) rotate(6deg); opacity: 1; }
+  80% { transform: scale(0.95) rotate(-2deg); }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+.trophy-bounce {
+  animation: trophyBounce 0.65s cubic-bezier(0.2, 0.95, 0.3, 1.15) forwards;
+}
+
+@keyframes wordChipPop {
+  0% { opacity: 0; transform: scale(0.75) translateY(8px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.word-chip-pop {
+  opacity: 0;
+  animation: wordChipPop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards;
+}
+
+@keyframes blastFlash {
+  0% { opacity: 0.55; }
+  100% { opacity: 0; }
+}
+
+.blast-flash-overlay {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255, 202, 87, 0.45), rgba(54, 229, 255, 0.2), transparent 70%);
+  pointer-events: none;
+  animation: blastFlash 0.55s ease-out forwards;
+}
+
+@keyframes shimmerSweep {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.shimmer-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.35) 50%, transparent 75%);
+  background-size: 200% 100%;
+  animation: shimmerSweep 2.4s infinite linear;
+  pointer-events: none;
 }
