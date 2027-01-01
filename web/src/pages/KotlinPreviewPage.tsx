@@ -147,6 +147,9 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
   const [rankSubTab, setRankSubTab] = useState<'india' | 'state' | 'history'>('india');
   const [rankState, setRankState] = useState('Maharashtra');
   const [networkRooms, setNetworkRooms] = useState<any>(null);
+  const [playerQuery, setPlayerQuery] = useState('');
+  const [playerResults, setPlayerResults] = useState<any[]>([]);
+  const [duelFee, setDuelFee] = useState<number>(100);
 
   // Android Picture Crossword state
   const [cwLevel, setCwLevel] = useState(1);
@@ -256,7 +259,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
 
   const loadAuthenticatedData = async () => {
     try {
-      const [d, w, t, serverNotifs, sm, sp, rw, nr, lb, ol, mh] = await Promise.all([
+      const [d, w, t, serverNotifs, sm, sp, rw, nr, lb, ol, mh, ps] = await Promise.all([
         apiRequest('/puzzles/daily'),
         apiRequest('/wallet'),
         apiRequest('/wallet/transactions'),
@@ -268,6 +271,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
         apiRequest('/leaderboard/rankings?scope=india'),
         apiRequest('/crossword/lobbies'),
         apiRequest('/leaderboard/my-history'),
+        apiRequest('/users/search?q='),
       ]);
       setDaily(d);
       setWallet(w);
@@ -279,6 +283,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
       setLeaderboardEntries(lb?.entries || []);
       setOpenLobbies(ol || []);
       setMyHistory(mh);
+      setPlayerResults(Array.isArray(ps) ? ps : []);
       if (mh?.summary?.stateName) setRankState(mh.summary.stateName);
       if (!cwBoard) {
         loadAndroidCrossword(1);
@@ -1504,50 +1509,77 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                   <span>{status}</span>
                 </div>
 
-                {/* TAB 0: 2027 AAA HOME DASHBOARD (ALL GAMES & LIVE FEEDS INSIDE ANDROID) */}
+                {/* TAB 0: FULL 2027 AAA HOME DASHBOARD (SYNCED WITH WEB THEME FOR MOBILE & KOTLIN) */}
                 {tab === 'home' && (
                   <>
-                    {/* Season Hero Quest Banner */}
+                    {/* 1. Welcome & Pro Player Hero Card */}
                     <div
                       style={{
                         borderRadius: 18,
-                        padding: '15px 14px',
-                        background: 'linear-gradient(135deg, #252E6E, #5B21B6 55%, #1D4ED8)',
+                        padding: '14px',
+                        background: 'linear-gradient(145deg, rgba(34,42,96,0.95), rgba(18,22,52,0.96))',
                         border: '1.5px solid rgba(54,229,255,0.45)',
-                        boxShadow: '0 8px 22px rgba(91, 33, 182, 0.4)',
+                        boxShadow: '0 8px 24px rgba(91, 33, 182, 0.35)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 10,
                       }}
                     >
-                      <div style={{ fontSize: '0.65rem', color: '#36E5FF', fontWeight: 800, letterSpacing: '0.08em' }}>
-                        STAGE {stageMap?.currentStage ?? user.currentStage ?? 1} / 10,000 • ● {stageMap?.livePlayersOnCurrentStep ?? 28} LIVE ON STEP
+                      <span className="badge-pill" style={{ alignSelf: 'flex-start', background: 'rgba(34,243,163,0.14)', color: 'var(--neon-green)', fontSize: '0.6rem' }}>
+                        <Zap size={10} /> 1v1 Pro Duels • ₹1 = 10 Coins • 25C / Referral
+                      </span>
+                      <div>
+                        <div className="font-display" style={{ fontSize: '1.05rem', color: '#fff' }}>
+                          Welcome back, <span className="text-cyan">{user.displayName}</span>
+                        </div>
+                        <div className="text-muted" style={{ fontSize: '0.7rem', marginTop: 2 }}>
+                          Play solo levels 1–10,000 or race live multiplayer crosswords.
+                        </div>
                       </div>
-                      <div className="font-display" style={{ fontSize: '1.08rem', margin: '4px 0 8px', color: '#fff' }}>
-                        LEGENDARY WORD QUEST
-                      </div>
-                      <div style={{ display: 'flex', gap: 8 }}>
+                      <div style={{ display: 'flex', gap: 7 }}>
                         <button
                           className="btn-neon btn-gold"
-                          style={{ padding: '7px 12px', fontSize: '0.72rem' }}
+                          style={{ flex: 1, padding: '7px 10px', fontSize: '0.7rem' }}
                           onClick={() => {
-                            setAndroidGameMode('stage');
-                            setTab('puzzle');
-                          }}
-                        >
-                          PLAY LVL {stageMap?.currentStage ?? 1} →
-                        </button>
-                        <button
-                          className="btn-neon"
-                          style={{ padding: '7px 10px', fontSize: '0.72rem' }}
-                          onClick={() => {
+                            soundEngine.click();
                             setAndroidGameMode('crossword');
                             setTab('puzzle');
                           }}
                         >
-                          🎨 Crossword
+                          🎨 Picture Crossword →
                         </button>
+                        <button
+                          className="btn-ghost"
+                          style={{ padding: '7px 10px', fontSize: '0.7rem' }}
+                          onClick={() => {
+                            soundEngine.click();
+                            setAndroidGameMode('daily');
+                            setTab('puzzle');
+                          }}
+                        >
+                          Daily Surge
+                        </button>
+                      </div>
+
+                      {/* Pro Level + ID + Ref Box */}
+                      <div style={{ background: 'rgba(6,10,24,0.72)', borderRadius: 12, padding: '9px 10px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', marginBottom: 4 }}>
+                          <strong className="font-display text-cyan">PRO LVL {user.level}</strong>
+                          <span className="text-muted">{user.xp} XP</span>
+                        </div>
+                        <div style={{ height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden', marginBottom: 6 }}>
+                          <div style={{ width: `${Math.min(100, Math.round(((user.xp % 300) / 300) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #36E5FF, #FF2E97)' }} />
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.66rem', alignItems: 'center' }}>
+                          <strong className="text-gold">🪙 {user.coinBalance.toLocaleString()} Coins (₹{(user.coinBalance / 10).toFixed(1)})</strong>
+                        </div>
+                        <div className="text-muted" style={{ fontSize: '0.6rem', marginTop: 3 }}>
+                          ID: <strong className="text-cyan">WRA-{user.id.slice(0, 6).toUpperCase()}</strong> • Ref: <strong className="text-magenta">{user.referralCode}</strong>
+                        </div>
                       </div>
                     </div>
 
-                    {/* 4 Unique Game Cards on Android Home (no Home/Wallet duplicates with footer) */}
+                    {/* 2. 4 Unique 3D Game Mode Cards */}
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
                       <button
                         type="button"
@@ -1561,7 +1593,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                       >
                         <div style={{ fontSize: '1.25rem', marginBottom: 2 }}>🎨</div>
                         <div className="font-display" style={{ fontSize: '0.78rem' }}>CROSSWORD</div>
-                        <div style={{ fontSize: '0.62rem', opacity: 0.88, fontWeight: 700 }}>Solo &amp; Live MP</div>
+                        <div style={{ fontSize: '0.62rem', opacity: 0.88, fontWeight: 700 }}>Live Solo &amp; MP Boards</div>
                       </button>
 
                       <button
@@ -1576,7 +1608,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                       >
                         <div style={{ fontSize: '1.25rem', marginBottom: 2 }}>🎮</div>
                         <div className="font-display" style={{ fontSize: '0.76rem' }}>ALL 10 GAMES</div>
-                        <div style={{ fontSize: '0.62rem', opacity: 0.92 }}>Chain • Rush • More</div>
+                        <div style={{ fontSize: '0.62rem', opacity: 0.92 }}>Chain • Rush • Missing</div>
                       </button>
 
                       <button
@@ -1604,16 +1636,52 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                       >
                         <div style={{ fontSize: '1.25rem', marginBottom: 2 }}>🏆</div>
                         <div className="font-display" style={{ fontSize: '0.78rem' }}>DAILY RANKS</div>
-                        <div style={{ fontSize: '0.62rem', opacity: 0.88, fontWeight: 700 }}>Live Leaderboard</div>
+                        <div style={{ fontSize: '0.62rem', opacity: 0.88, fontWeight: 700 }}>Live Top Podium</div>
                       </button>
                     </div>
 
-                    {/* Shared 3D Glossy SVG Level Chain Grid inside Android Phone Frame */}
+                    {/* 3. 10,000-Level Progressive Stage Chain */}
                     {stageMap && (
-                      <div style={{ background: '#121A36', borderRadius: 14, padding: 10, border: '1px solid rgba(54,229,255,0.3)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', marginBottom: 8 }}>
-                          <strong className="text-cyan">LEVEL CHAIN ({stageMap.currentTier.tierName})</strong>
-                          <span className="text-gold">🏆 {stageMap.trophies} / 100</span>
+                      <div style={{ background: '#121A36', borderRadius: 16, padding: 12, border: '1px solid rgba(54,229,255,0.35)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                          <span className="badge-pill" style={{ background: 'rgba(0,245,255,0.16)', color: 'var(--neon-cyan)', fontSize: '0.58rem' }}>
+                            LVL {stageMap.currentStage} / {stageMap.maxStage.toLocaleString()}
+                          </span>
+                          <span className="badge-pill" style={{ background: 'rgba(34,243,163,0.16)', color: 'var(--neon-green)', fontSize: '0.58rem' }}>
+                            ● {stageMap.livePlayersOnCurrentStep} LIVE
+                          </span>
+                          <span className="badge-pill" style={{ background: 'rgba(255,209,102,0.18)', color: 'var(--neon-gold)', fontSize: '0.58rem' }}>
+                            🏆 {stageMap.trophies} / {stageMap.maxTrophies}
+                          </span>
+                        </div>
+                        <div className="font-display" style={{ fontSize: '0.74rem' }}>
+                          LEVEL CHAIN — <span className="text-magenta">{stageMap.currentTier.tierName}</span>
+                        </div>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button
+                            type="button"
+                            className="btn-neon"
+                            style={{ flex: 1, padding: '6px 8px', fontSize: '0.66rem' }}
+                            onClick={() =>
+                              runWalletAction(async () => {
+                                await apiRequest('/wallet/buy-chances', { method: 'POST', body: JSON.stringify({ option: 'gems_1' }) });
+                                return { channel: 'Rewards', title: 'New Life!', msg: '+1 New Life (10 Gems)' };
+                              })
+                            }
+                          >
+                            ⚡ +1 Life (10G)
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-neon btn-magenta"
+                            style={{ flex: 1, padding: '6px 8px', fontSize: '0.66rem' }}
+                            onClick={() => {
+                              setAndroidGameMode('stage');
+                              setTab('puzzle');
+                            }}
+                          >
+                            ▶ Play Lvl {stageMap.currentStage}
+                          </button>
                         </div>
                         <LevelChainGrid
                           stageMap={stageMap}
@@ -1626,35 +1694,186 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                       </div>
                     )}
 
-                    {/* Live Last 1 Hour Winners (Masked IDs) */}
-                    {recentWinners.length > 0 && (
-                      <div style={{ background: '#121A36', borderRadius: 14, padding: 11, border: '1px solid rgba(255,202,87,0.3)' }}>
-                        <div className="font-display text-gold" style={{ fontSize: '0.72rem', marginBottom: 6 }}>
-                          🏆 WINNERS (LAST 1 HR)
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                          {recentWinners.slice(0, 3).map((w: any) => (
-                            <div key={w.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', padding: '5px 7px', borderRadius: 8, background: 'rgba(9,11,26,0.65)' }}>
-                              <span><strong>{w.maskedName}</strong> <span className="text-cyan">({w.maskedUserId})</span></span>
-                              <span className="text-gold" style={{ fontWeight: 800 }}>+{w.prizeCoins}C</span>
+                    {/* 4. Network Referral Rooms (Squad Rooms) */}
+                    <div style={{ background: '#121A36', borderRadius: 16, padding: 12, border: '1px solid rgba(119,59,255,0.4)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span className="font-display text-cyan" style={{ fontSize: '0.76rem' }}>NETWORK REFERRAL ROOMS</span>
+                        <span className="text-gold" style={{ fontSize: '0.62rem', fontWeight: 700 }}>+25C / ref</span>
+                      </div>
+                      <div className="text-muted" style={{ fontSize: '0.64rem' }}>
+                        Code: <strong className="text-magenta">{user.referralCode}</strong> • Network: <strong>{networkRooms?.networkCount ?? 0}</strong>
+                      </div>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button
+                          type="button"
+                          className="btn-neon btn-magenta"
+                          style={{ flex: 1, padding: '6px 8px', fontSize: '0.66rem' }}
+                          onClick={() => {
+                            setLobbyFee(50);
+                            setTab('arena');
+                          }}
+                        >
+                          + Host Room (50C)
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-ghost"
+                          style={{ padding: '6px 10px', fontSize: '0.66rem' }}
+                          onClick={() => {
+                            navigator.clipboard?.writeText(user.referralCode);
+                            soundEngine.click();
+                            setStatus(`Copied referral code ${user.referralCode}`);
+                          }}
+                        >
+                          Invite Friends
+                        </button>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                        {(networkRooms?.rooms || openLobbies || []).slice(0, 4).map((r: any) => (
+                          <div key={r.id || r.roomCode} style={{ padding: '7px 9px', borderRadius: 10, background: 'rgba(9,11,26,0.75)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.68rem' }}>
+                            <div>
+                              <strong className="font-display text-cyan">{r.roomCode}</strong>
+                              <div className="text-muted" style={{ fontSize: '0.6rem' }}>
+                                {r.playerCount ?? 0}/{r.maxPlayers ?? 10} live • Entry: {r.entryFeeCoins}C
+                              </div>
                             </div>
-                          ))}
-                        </div>
+                            <button type="button" className="btn-neon" style={{ padding: '4px 8px', fontSize: '0.62rem' }} onClick={() => { setTab('arena'); joinAndroidLobby(r.roomCode); }}>
+                              Join Squad
+                            </button>
+                          </div>
+                        ))}
                       </div>
-                    )}
+                    </div>
 
-                    {/* Network Referral Rooms Card */}
-                    <div style={{ background: '#121A36', borderRadius: 14, padding: 11, border: '1px solid rgba(119,59,255,0.35)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div>
-                        <div style={{ fontWeight: 800, fontSize: '0.74rem', color: '#36E5FF' }}>
-                          Network Referral Rooms ({networkRooms?.rooms?.length ?? 0})
-                        </div>
-                        <div className="text-muted" style={{ fontSize: '0.66rem' }}>
-                          Code: <strong>{user.referralCode}</strong> • +25 Coins/friend
-                        </div>
+                    {/* 5. 1-on-1 Pro Player Challenge (Search by User ID or Username) */}
+                    <div style={{ background: '#121A36', borderRadius: 16, padding: 12, border: '1px solid rgba(255,46,151,0.38)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div className="font-display text-magenta" style={{ fontSize: '0.74rem' }}>
+                        ⚔️ 1-ON-1 PRO CHALLENGE
                       </div>
-                      <button className="btn-neon" style={{ padding: '6px 9px', fontSize: '0.68rem' }} onClick={() => setTab('arena')}>
-                        Join
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5 }}>
+                        {[50, 100, 250, 500].map((fee) => (
+                          <button key={fee} type="button" className={duelFee === fee ? 'btn-neon btn-gold' : 'btn-ghost'} style={{ padding: '4px', fontSize: '0.64rem' }} onClick={() => setDuelFee(fee)}>
+                            {fee}C
+                          </button>
+                        ))}
+                      </div>
+                      <div style={{ display: 'flex', gap: 5 }}>
+                        <input
+                          className="neon-input"
+                          style={{ padding: '6px 9px', fontSize: '0.72rem' }}
+                          placeholder="Search Username / User ID..."
+                          value={playerQuery}
+                          onChange={async (e) => {
+                            const q = e.target.value;
+                            setPlayerQuery(q);
+                            const res = await apiRequest(`/users/search?q=${encodeURIComponent(q)}`).catch(() => []);
+                            setPlayerResults(Array.isArray(res) ? res : []);
+                          }}
+                        />
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                        {playerResults.slice(0, 4).map((p: any) => (
+                          <div key={p.userId} style={{ padding: '7px 9px', borderRadius: 10, background: 'rgba(9,11,26,0.75)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.68rem' }}>
+                            <div>
+                              <div style={{ fontWeight: 700 }}>{p.displayName}</div>
+                              <div className="text-muted" style={{ fontSize: '0.58rem' }}>@{p.username} • {p.shortId} • LVL {p.level}</div>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn-neon btn-magenta"
+                              style={{ padding: '4px 8px', fontSize: '0.62rem' }}
+                              onClick={() => {
+                                setLobbyFee(duelFee);
+                                setTab('arena');
+                                setStatus(`Ready to challenge @${p.username} (${duelFee}C)`);
+                              }}
+                            >
+                              1v1 ({duelFee}C)
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* 6. Live Winners — Last 1 Hour */}
+                    <div style={{ background: '#121A36', borderRadius: 16, padding: 12, border: '1px solid rgba(255,202,87,0.35)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                        <span className="font-display text-gold" style={{ fontSize: '0.72rem' }}>🏆 LIVE WINNERS (1 HR)</span>
+                        <button type="button" className="btn-ghost" style={{ padding: '3px 7px', fontSize: '0.6rem' }} onClick={() => setTab('ranks')}>
+                          Full Ranks →
+                        </button>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                        {recentWinners.slice(0, 4).map((w: any) => (
+                          <div key={w.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', padding: '5px 7px', borderRadius: 8, background: 'rgba(9,11,26,0.65)' }}>
+                            <span><strong>{w.maskedName}</strong> <span className="text-cyan">({w.maskedUserId})</span></span>
+                            <span className="text-gold" style={{ fontWeight: 800 }}>+{w.prizeCoins}C</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* 7. 4 Quick Career Stat Cards */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7 }}>
+                      {[
+                        { label: 'Coin Wallet', value: user.coinBalance.toLocaleString(), cls: 'text-gold' },
+                        { label: 'Arena Matches', value: user.totalMatches ?? myHistory?.summary?.totalMatches ?? 0, cls: 'text-cyan' },
+                        { label: 'Total Victories', value: user.totalWins ?? myHistory?.summary?.totalWins ?? 0, cls: 'text-green' },
+                        { label: 'Best Streak', value: `${user.bestStreak ?? myHistory?.summary?.bestStreak ?? 0}x`, cls: 'text-magenta' },
+                      ].map((s) => (
+                        <div key={s.label} style={{ background: '#121A36', borderRadius: 12, padding: '9px 10px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                          <div className="text-muted" style={{ fontSize: '0.6rem' }}>{s.label}</div>
+                          <div className={`font-display ${s.cls}`} style={{ fontSize: '0.96rem', marginTop: 2 }}>{s.value}</div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* 8. Game Modes + Open Coin-Pot Rooms + Referrals */}
+                    <div style={{ background: '#121A36', borderRadius: 16, padding: 12, border: '1px solid rgba(54,229,255,0.28)', display: 'flex', flexDirection: 'column', gap: 7 }}>
+                      <div className="font-display text-cyan" style={{ fontSize: '0.74rem' }}>GAME MODES</div>
+                      {[
+                        { title: 'Word Rush Classic', desc: 'Unscramble glowing neon words faster than 2–10 rivals.', mode: 'stage' as const },
+                        { title: 'Cyber Blitz', desc: 'High-voltage sci-fi & tech vocabulary sprint.', mode: 'crossword' as const },
+                        { title: 'Daily Surge', desc: 'Daily brain teaser for bonus coins and XP.', mode: 'daily' as const },
+                      ].map((gm) => (
+                        <div key={gm.title} style={{ padding: '8px 9px', borderRadius: 10, background: 'rgba(9,11,26,0.75)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                          <div>
+                            <div style={{ fontWeight: 700, fontSize: '0.72rem' }}>{gm.title}</div>
+                            <div className="text-muted" style={{ fontSize: '0.6rem' }}>{gm.desc}</div>
+                          </div>
+                          <button type="button" className="btn-neon" style={{ padding: '5px 9px', fontSize: '0.64rem' }} onClick={() => { setAndroidGameMode(gm.mode); setTab('puzzle'); }}>
+                            Play
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div style={{ background: '#121A36', borderRadius: 16, padding: 12, border: '1px solid rgba(255,202,87,0.32)', display: 'flex', flexDirection: 'column', gap: 7 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span className="font-display text-gold" style={{ fontSize: '0.74rem' }}>OPEN COIN-POT ROOMS</span>
+                        <button type="button" className="btn-ghost" style={{ padding: '3px 7px', fontSize: '0.62rem' }} onClick={() => setTab('arena')}>Lobby →</button>
+                      </div>
+                      {openLobbies.slice(0, 4).map((r: any) => (
+                        <div key={r.roomCode} style={{ padding: '7px 9px', borderRadius: 10, background: 'rgba(9,11,26,0.75)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.68rem' }}>
+                          <div>
+                            <strong className="font-display text-cyan">{r.roomCode} • ARENA</strong>
+                            <div className="text-muted" style={{ fontSize: '0.6rem' }}>Entry: {(r.entryFeeCoins || 0).toLocaleString()}C • 🏆 Win {Math.floor((r.entryFeeCoins || 0) * (r.maxPlayers || 3) * 0.7).toLocaleString()}C</div>
+                          </div>
+                          <button type="button" className="btn-neon btn-gold" style={{ padding: '4px 9px', fontSize: '0.64rem' }} onClick={() => { setTab('arena'); joinAndroidLobby(r.roomCode); }}>
+                            Join
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Referrals Footer CTA */}
+                    <div style={{ background: 'linear-gradient(135deg, rgba(119,59,255,0.28), rgba(54,229,255,0.18))', borderRadius: 14, padding: 11, border: '1px solid rgba(119,59,255,0.5)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div>
+                        <div style={{ fontWeight: 800, fontSize: '0.72rem' }}>Invite friends for +25 Coins / referral</div>
+                        <div className="text-muted" style={{ fontSize: '0.62rem' }}>Code: <strong>{user.referralCode}</strong></div>
+                      </div>
+                      <button type="button" className="btn-neon btn-magenta" style={{ padding: '6px 10px', fontSize: '0.66rem' }} onClick={() => setTab('wallet')}>
+                        Referrals
                       </button>
                     </div>
                   </>
