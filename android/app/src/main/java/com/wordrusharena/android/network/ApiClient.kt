@@ -1,5 +1,7 @@
 package com.wordrusharena.android.network
 
+import android.content.Context
+import android.content.SharedPreferences
 import io.socket.client.IO
 import io.socket.client.Socket
 import okhttp3.MediaType.Companion.toMediaType
@@ -19,6 +21,7 @@ object ArenaNetworkClient {
 
     private val httpClient = OkHttpClient()
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
+    private var prefs: SharedPreferences? = null
     var accessToken: String? = null
     var currentUsername: String = "Player"
     var currentCoins: Int = 100
@@ -28,6 +31,25 @@ object ArenaNetworkClient {
     var currentStage: Int = 1
     var currentTrophies: Int = 0
     var mustChangePassword: Boolean = false
+
+    /** Persist login session securely in MODE_PRIVATE SharedPreferences until explicit logout */
+    fun initSessionStorage(context: Context) {
+        prefs = context.applicationContext.getSharedPreferences("zypword_secure_session", Context.MODE_PRIVATE)
+        accessToken = prefs?.getString("access_token", null)
+        currentUsername = prefs?.getString("username", "Player") ?: "Player"
+    }
+
+    fun persistSession() {
+        prefs?.edit()
+            ?.putString("access_token", accessToken)
+            ?.putString("username", currentUsername)
+            ?.apply()
+    }
+
+    fun clearSession() {
+        accessToken = null
+        prefs?.edit()?.clear()?.apply()
+    }
 
     private fun buildRequest(path: String, method: String = "GET", payload: JSONObject? = null): Request {
         val builder = Request.Builder().url("$API_BASE$path")

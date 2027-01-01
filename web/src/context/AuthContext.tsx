@@ -58,6 +58,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
+      // Silently renew the signed JWT so mobile/web session never expires until explicit Logout
+      const refreshed = await apiRequest('/auth/refresh', { method: 'POST' }).catch(() => null);
+      if (refreshed?.accessToken) {
+        setStoredToken(refreshed.accessToken);
+      }
       const me = await apiRequest('/users/me');
       persistUser({
         id: me.id,
@@ -79,12 +84,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         totalWins: me.profile?.totalWins ?? 0,
         bestStreak: me.profile?.bestStreak ?? 0,
       });
-    } catch (err: any) {
-      // Only log out if the server explicitly rejected the token (401); keep session during restarts/hiccups
-      if (err?.status === 401) {
-        setStoredToken(null);
-        persistUser(null);
-      }
+    } catch {
+      // Never auto-logout on network/restart/transient errors — keep persistent session until user clicks Logout
     } finally {
       setLoading(false);
     }

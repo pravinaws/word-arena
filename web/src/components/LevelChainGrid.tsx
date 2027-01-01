@@ -84,7 +84,7 @@ export function LevelChainGrid({
   compact = false,
 }: {
   stageMap: any;
-  onPlayCurrent: () => void;
+  onPlayCurrent: (stageNumber?: number) => void;
   compact?: boolean;
 }) {
   const [lockedToast, setLockedToast] = useState('');
@@ -277,10 +277,10 @@ export function LevelChainGrid({
                 key={`${node.step}-${idx}`}
                 type="button"
                 onClick={() => {
-                  if (isCurrent) {
+                  if (isCurrent || isCompleted) {
                     setLockedToast('');
                     soundEngine.click();
-                    onPlayCurrent();
+                    onPlayCurrent(node.step);
                   } else if (isChapterGate) {
                     if (canLoadMoreInChapter) {
                       loadMoreLevels();
@@ -295,6 +295,7 @@ export function LevelChainGrid({
                     );
                   }
                 }}
+                title={isCompleted ? `Replay Level ${node.step}` : isCurrent ? `Play Level ${node.step}` : `Level ${node.step}`}
                 style={{
                   position: 'absolute',
                   left: pt.x,
@@ -302,7 +303,7 @@ export function LevelChainGrid({
                   transform: 'translate(-50%, -50%)',
                   background: 'transparent',
                   border: 'none',
-                  cursor: isCurrent || (isChapterGate && canLoadMoreInChapter) ? 'pointer' : 'not-allowed',
+                  cursor: isCurrent || isCompleted || (isChapterGate && canLoadMoreInChapter) ? 'pointer' : 'not-allowed',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',

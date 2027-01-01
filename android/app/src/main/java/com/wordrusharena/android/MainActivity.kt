@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ArenaNetworkClient.initSessionStorage(this)
         NotificationHelper.createGamingChannels(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !NotificationHelper.hasNotificationPermission(this)
@@ -79,7 +80,10 @@ fun WordRushRootFlow(
         mustChangePassword -> WordRushUpdatePasswordScreen(onUpdated = { mustChangePassword = false })
         else -> WordRushMainShell(
             deviceLabel = deviceLabel,
-            onLogout = { loggedIn = false },
+            onLogout = {
+                ArenaNetworkClient.clearSession()
+                loggedIn = false
+            },
         )
     }
 }

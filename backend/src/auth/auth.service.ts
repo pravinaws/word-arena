@@ -299,6 +299,12 @@ export class AuthService {
     };
   }
 
+  async refreshSession(userId: string) {
+    const user = await this.usersRepo.findOne({ where: { id: userId, status: 'active' } });
+    if (!user) throw new UnauthorizedException('Account not active');
+    return this.buildAuthResponse(user, user.mustChangePassword);
+  }
+
   private async buildAuthResponse(user: User, mustChangePassword = false) {
     const profile = await this.profilesRepo.findOne({ where: { userId: user.id } });
     let wallet = await this.walletsRepo.findOne({ where: { userId: user.id } });

@@ -13,13 +13,22 @@ async function bootstrap() {
     credentials: true,
   });
 
+  // Security headers for API & game protection
+  app.use((_req: any, res: any, next: () => void) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('X-XSS-Protection', '1; mode=block');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
+
   app.setGlobalPrefix('api/v1', {
     exclude: [{ path: 'health', method: RequestMethod.GET }],
   });
 
   const port = Number(process.env.PORT || 3000);
   await app.listen(port);
-  Logger.log(`Word Rush Arena backend running on http://localhost:${port}`, 'Bootstrap');
+  Logger.log(`ZypWord backend running on http://localhost:${port}`, 'Bootstrap');
   Logger.log(`Health check: http://localhost:${port}/health`, 'Bootstrap');
 }
 

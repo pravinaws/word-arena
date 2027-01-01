@@ -45,4 +45,13 @@ export class AuthController {
   ) {
     return this.authService.updatePassword(user.userId, body.newPassword);
   }
+
+  /**
+   * Silently renews a valid player session token so mobile sessions stay active until explicit logout.
+   */
+  @Post('refresh')
+  @UseGuards(JwtAuthGuard)
+  refreshSession(@CurrentUser() user: AuthUserPayload) {
+    return this.authService.refreshSession(user.userId);
+  }
 }
