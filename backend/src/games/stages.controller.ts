@@ -91,11 +91,23 @@ export class StagesController {
     if (pool.length === 0) pool = combined;
 
     const picked = pool[Math.floor(Math.random() * pool.length)];
+    // Build starter hint pattern (e.g. MEAT -> _ E _ _, big 6+ letter words -> 2 hint letters)
+    const hintCount = picked.word.length >= 6 ? 2 : 1;
+    const hintSlots = Array(picked.word.length).fill('_');
+    const midIdx = Math.min(picked.word.length - 1, Math.max(1, Math.floor(picked.word.length / 3)));
+    hintSlots[midIdx] = picked.word[midIdx];
+    if (hintCount >= 2 && picked.word.length >= 5) {
+      const secondIdx = Math.min(picked.word.length - 2, Math.floor((picked.word.length * 2) / 3));
+      hintSlots[secondIdx] = picked.word[secondIdx];
+    }
+    const hintPattern = hintSlots.join(' ');
+
     const entry = {
       stage,
       word: picked.word,
       scrambled: scrambleWord(picked.word),
-      hint: picked.hint,
+      hint: `${picked.hint} (${hintPattern})`,
+      hintPattern,
       category: picked.category,
       startedAtMs: Date.now(),
     };

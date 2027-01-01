@@ -38,10 +38,16 @@ export class GamesController {
     if (!puzzle) {
       throw new NotFoundException('No puzzles available');
     }
+    const hintSlots = puzzle.word.split('').map((ch, idx) => {
+      if (puzzle.word.length >= 6 && (idx === 1 || idx === puzzle.word.length - 2)) return ch;
+      if (puzzle.word.length < 6 && idx === 1) return ch;
+      return '';
+    });
     return {
       id: puzzle.id,
       scrambled: puzzle.scrambled,
       letterCount: puzzle.word.length,
+      hintSlots,
       hint: puzzle.hint,
       category: puzzle.category,
       difficulty: puzzle.difficulty,

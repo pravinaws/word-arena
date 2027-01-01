@@ -1430,11 +1430,11 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
               <div
                 style={{
                   position: fullScreenMobile ? 'fixed' : 'absolute',
-                  top: fullScreenMobile ? 'env(safe-area-inset-top, 0px)' : 0,
+                  top: fullScreenMobile ? 'calc(10px + env(safe-area-inset-top, 0px))' : 8,
                   left: 0,
                   right: 0,
                   zIndex: 50,
-                  padding: '6px 14px 6px',
+                  padding: '10px 16px 8px',
                   background: 'transparent',
                   borderBottom: 'none',
                   pointerEvents: 'none',
@@ -1569,7 +1569,9 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                   position: 'absolute',
                   inset: 0,
                   overflowY: 'auto',
-                  padding: '78px 14px 78px',
+                  padding: fullScreenMobile
+                    ? 'calc(94px + env(safe-area-inset-top, 0px)) 14px calc(86px + env(safe-area-inset-bottom, 0px))'
+                    : '94px 14px 82px',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 14,

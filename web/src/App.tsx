@@ -151,7 +151,7 @@ function ArenaAppShell() {
           background: 'transparent',
           border: 'none',
           boxShadow: 'none',
-          padding: '18px 4px 10px',
+          padding: '24px 8px 12px',
           pointerEvents: 'none',
         }}
       >
@@ -160,7 +160,7 @@ function ArenaAppShell() {
           className="font-display"
           style={{
             position: 'absolute',
-            top: 2,
+            top: 6,
             left: '50%',
             transform: 'translateX(-50%)',
             fontSize: '0.72rem',

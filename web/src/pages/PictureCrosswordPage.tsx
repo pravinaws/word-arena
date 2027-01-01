@@ -736,6 +736,7 @@ export function PictureCrosswordPage() {
                       const inActiveWord = selectedWordId ? cell.wordIds.includes(selectedWordId) : false;
                       const isCorrect = cell.wordIds.some((wid) => correctWords.includes(wid));
                       const isHinted = highlightedCell === k;
+                      const isPrefilled = Boolean((board as any)?.prefilledCells?.[k]);
                       const val = entries[k] || '';
 
                       return (
@@ -751,16 +752,18 @@ export function PictureCrosswordPage() {
                             fontSize: '1.15rem',
                             fontWeight: 800,
                             cursor: 'pointer',
-                            color: isCorrect ? '#052814' : '#fff',
+                            color: isCorrect ? '#052814' : isPrefilled ? '#FFCA57' : '#fff',
                             background: isCorrect
                               ? 'linear-gradient(180deg, #42F5A1, #29E68C)'
                               : isSelected
                               ? 'linear-gradient(180deg, #36E5FF, #2563EB)'
+                              : isPrefilled
+                              ? 'rgba(255, 202, 87, 0.18)'
                               : inActiveWord
                               ? 'rgba(54, 229, 255, 0.22)'
                               : '#141B3D',
-                            border: isHinted
-                              ? '2.5px solid #FFCA57'
+                            border: isHinted || isPrefilled
+                              ? '2px solid #FFCA57'
                               : cell.isIntersection
                               ? '2px solid #FFCA57'
                               : isSelected

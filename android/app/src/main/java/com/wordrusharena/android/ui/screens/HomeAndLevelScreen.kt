@@ -47,7 +47,7 @@ fun TransparentGamingTopHud(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.Transparent)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
     ) {
         // Top-Center Subtle Watermark ZYPWORD Logo
         Text(
