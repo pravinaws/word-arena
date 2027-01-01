@@ -441,15 +441,17 @@ export function MultiplayerRoom() {
                     <div className="font-display text-cyan" style={{ fontSize: '0.92rem' }}>
                       {r.roomCode} • {r.name}
                     </div>
-                    <div className="text-muted" style={{ fontSize: '0.76rem', marginTop: 2 }}>
-                      Players: <strong>{r.playerCount}/{r.maxPlayers}</strong> • Entry: <strong className="text-gold">{(r.entryFeeCoins || 0).toLocaleString()}C</strong> • 🏆 Win: <strong className="text-green">{Math.floor((r.entryFeeCoins || 0) * (r.maxPlayers || 3) * 0.7).toLocaleString()}C</strong>
+                    <div className="text-muted" style={{ fontSize: '0.78rem', marginTop: 3, display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Users size={13} /> <strong>{r.playerCount}/{r.maxPlayers}</strong></span>
+                      <span className="text-gold" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Coins size={13} /> <strong>{(r.entryFeeCoins || 0).toLocaleString()}</strong></span>
+                      <span className="text-green" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Trophy size={13} /> <strong>{Math.floor((r.entryFeeCoins || 0) * (r.maxPlayers || 3) * 0.7).toLocaleString()}</strong></span>
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 6 }} onClick={(e) => e.stopPropagation()}>
-                    <button className="btn-neon btn-gold" style={{ padding: '7px 14px', fontSize: '0.78rem' }} onClick={() => joinLobby(r.roomCode)}>
-                      JOIN
+                    <button className="btn-neon btn-gold" title="Join Lobby" style={{ padding: '7px 12px' }} onClick={() => joinLobby(r.roomCode)}>
+                      <Play size={14} />
                     </button>
-                    <button className="btn-ghost" style={{ padding: '7px 9px', borderColor: '#25D366', color: '#25D366' }} onClick={() => shareOnWhatsApp(r.roomCode, r.entryFeeCoins, r.prizePoolCoins)}>
+                    <button className="btn-ghost" title="Share on WhatsApp" style={{ padding: '7px 9px', borderColor: '#25D366', color: '#25D366' }} onClick={() => shareOnWhatsApp(r.roomCode, r.entryFeeCoins, r.prizePoolCoins)}>
                       <Share2 size={14} />
                     </button>
                   </div>
@@ -506,8 +508,8 @@ export function MultiplayerRoom() {
           🏆 WINNING PRIZE: {Math.floor((room.prizePoolCoins || (room.entryFeeCoins || 0) * (room.maxPlayers || 3)) * 0.7).toLocaleString()} COINS
         </div>
 
-        <button className="btn-ghost" style={{ borderColor: '#25D366', color: '#25D366', padding: '6px 12px', fontSize: '0.8rem' }} onClick={() => shareOnWhatsApp(room.roomCode, room.entryFeeCoins, room.prizePoolCoins)}>
-          <Share2 size={14} /> Share WA
+        <button className="btn-ghost" title="Share on WhatsApp" style={{ borderColor: '#25D366', color: '#25D366', padding: '7px 10px' }} onClick={() => shareOnWhatsApp(room.roomCode, room.entryFeeCoins, room.prizePoolCoins)}>
+          <Share2 size={15} />
         </button>
       </div>
 

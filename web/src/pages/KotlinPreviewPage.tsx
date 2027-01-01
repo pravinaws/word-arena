@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowLeftRight,
   Bell,
   Check,
@@ -13,14 +14,19 @@ import {
   Gem,
   LogOut,
   Music,
+  Play,
   PlusCircle,
   Radio,
+  RefreshCw,
   RotateCcw,
   Settings,
+  Share2,
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Trophy,
   User,
+  Users,
   Volume2,
   VolumeX,
   Wallet,
@@ -1635,36 +1641,38 @@ export function KotlinPreviewPage() {
                   <>
                     {activeLobby ? (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                        {/* Top Bar: Left Leave + Room Code + Copy + WhatsApp */}
+                        {/* Top Bar: Icon-only Leave + Copy Code + WhatsApp Share */}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 5 }}>
                           <button
                             type="button"
                             className="btn-ghost"
-                            style={{ padding: '5px 8px', fontSize: '0.66rem', borderColor: '#FF5268', color: '#ff8a9b' }}
+                            title={lobbyBoard ? 'Leave Game' : 'Leave Lobby'}
+                            style={{ padding: '6px 8px', borderColor: '#FF5268', color: '#ff8a9b' }}
                             onClick={leaveAndroidLobby}
                           >
-                            ← {lobbyBoard ? 'Leave Game' : 'Leave'}
+                            <ArrowLeft size={14} />
                           </button>
                           <button
                             type="button"
                             className="badge-pill"
-                            style={{ background: 'rgba(54,229,255,0.18)', color: 'var(--neon-cyan)', fontSize: '0.64rem', border: '1px solid rgba(54,229,255,0.4)', cursor: 'pointer' }}
+                            style={{ background: 'rgba(54,229,255,0.18)', color: 'var(--neon-cyan)', fontSize: '0.68rem', border: '1px solid rgba(54,229,255,0.4)', cursor: 'pointer' }}
                             onClick={() => {
                               navigator.clipboard?.writeText(activeLobby.roomCode);
                               soundEngine.click();
-                              setStatus(`Copied Lobby Code ${activeLobby.roomCode}`);
+                              setStatus(`Copied ${activeLobby.roomCode}`);
                             }}
-                            title="Tap to Copy Lobby Code"
+                            title="Copy Lobby Code"
                           >
-                            📋 {activeLobby.roomCode} • {(activeLobby.difficulty || 'easy').toUpperCase()}
+                            <Copy size={11} /> {activeLobby.roomCode}
                           </button>
                           <button
                             type="button"
                             className="btn-ghost"
-                            style={{ padding: '5px 7px', fontSize: '0.66rem', borderColor: '#25D366', color: '#25D366' }}
+                            title="Share on WhatsApp"
+                            style={{ padding: '6px 8px', borderColor: '#25D366', color: '#25D366' }}
                             onClick={() => shareAndroidWhatsApp(activeLobby.roomCode, activeLobby.entryFeeCoins || 0, activeLobby.prizePoolCoins || 0)}
                           >
-                            WA
+                            <Share2 size={14} />
                           </button>
                         </div>
 
@@ -1960,7 +1968,8 @@ export function KotlinPreviewPage() {
                             <button
                               type="button"
                               className="btn-neon"
-                              style={{ padding: '7px 9px', fontSize: '0.7rem' }}
+                              title="Sync Live Lobbies"
+                              style={{ padding: '7px 10px' }}
                               disabled={lobbiesSyncing}
                               onClick={() => {
                                 soundEngine.click();
@@ -1972,7 +1981,7 @@ export function KotlinPreviewPage() {
                                   .finally(() => setLobbiesSyncing(false));
                               }}
                             >
-                              {lobbiesSyncing ? <span className="neon-spinner" /> : 'Sync'}
+                              {lobbiesSyncing ? <span className="neon-spinner" /> : <RefreshCw size={14} />}
                             </button>
                           </div>
                           {lobbyErrorMsg && (
@@ -2020,16 +2029,18 @@ export function KotlinPreviewPage() {
                                         <div className="font-display text-cyan" style={{ fontSize: '0.76rem' }}>
                                           {r.roomCode} • {r.name || 'Live Lobby'}
                                         </div>
-                                        <div className="text-muted" style={{ fontSize: '0.64rem' }}>
-                                          {r.playerCount ?? 0}/{r.maxPlayers ?? 6} • {(r.entryFeeCoins || 0).toLocaleString()}C • 🏆 Win {Math.floor((r.entryFeeCoins || 0) * (r.maxPlayers || 3) * 0.7).toLocaleString()}C
+                                        <div className="text-muted" style={{ fontSize: '0.64rem', display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><Users size={10} /> {r.playerCount ?? 0}/{r.maxPlayers ?? 6}</span>
+                                          <span className="text-gold" style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><Coins size={10} /> {(r.entryFeeCoins || 0).toLocaleString()}</span>
+                                          <span className="text-green" style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><Trophy size={10} /> {Math.floor((r.entryFeeCoins || 0) * (r.maxPlayers || 3) * 0.7).toLocaleString()}</span>
                                         </div>
                                       </div>
                                       <div style={{ display: 'flex', gap: 4 }} onClick={(e) => e.stopPropagation()}>
-                                        <button type="button" className="btn-neon btn-gold" style={{ padding: '5px 8px', fontSize: '0.66rem' }} onClick={() => joinAndroidLobby(r.roomCode)}>
-                                          JOIN
+                                        <button type="button" className="btn-neon btn-gold" title="Join Lobby" style={{ padding: '6px 9px' }} onClick={() => joinAndroidLobby(r.roomCode)}>
+                                          <Play size={13} />
                                         </button>
-                                        <button type="button" className="btn-ghost" style={{ padding: '5px 6px', fontSize: '0.64rem', borderColor: '#25D366', color: '#25D366' }} onClick={() => shareAndroidWhatsApp(r.roomCode, r.entryFeeCoins || 0, r.prizePoolCoins || 0)}>
-                                          WA
+                                        <button type="button" className="btn-ghost" title="Share on WhatsApp" style={{ padding: '6px 7px', borderColor: '#25D366', color: '#25D366' }} onClick={() => shareAndroidWhatsApp(r.roomCode, r.entryFeeCoins || 0, r.prizePoolCoins || 0)}>
+                                          <Share2 size={13} />
                                         </button>
                                       </div>
                                     </div>
@@ -2649,19 +2660,19 @@ export function KotlinPreviewPage() {
                 {/* TAB 3: PRO WALLET — RAZORPAY BANK → COINS, GEMS, LIVES, WITHDRAW */}
                 {tab === 'wallet' && (
                   <>
-                    {/* 3-Bucket Balance Summary */}
+                    {/* 3-Bucket Icon Balance Summary */}
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
                       <div style={{ background: '#121A36', borderRadius: 12, padding: '8px 6px', textAlign: 'center', border: '1px solid rgba(255,202,87,0.35)' }}>
-                        <div style={{ fontSize: '0.58rem', color: '#98A7CD' }}>COINS</div>
-                        <div className="font-display text-gold" style={{ fontSize: '0.88rem' }}>{user.coinBalance.toLocaleString()}</div>
+                        <Coins size={14} className="text-gold" style={{ margin: '0 auto 2px' }} />
+                        <div className="font-display text-gold" style={{ fontSize: '0.86rem' }}>{user.coinBalance.toLocaleString()}</div>
                       </div>
                       <div style={{ background: '#121A36', borderRadius: 12, padding: '8px 6px', textAlign: 'center', border: '1px solid rgba(54,229,255,0.35)' }}>
-                        <div style={{ fontSize: '0.58rem', color: '#98A7CD' }}>GEMS</div>
-                        <div className="font-display text-cyan" style={{ fontSize: '0.88rem' }}>{(user.gemBalance ?? 50).toLocaleString()}</div>
+                        <Gem size={14} className="text-cyan" style={{ margin: '0 auto 2px' }} />
+                        <div className="font-display text-cyan" style={{ fontSize: '0.86rem' }}>{(user.gemBalance ?? 50).toLocaleString()}</div>
                       </div>
                       <div style={{ background: '#121A36', borderRadius: 12, padding: '8px 6px', textAlign: 'center', border: '1px solid rgba(41,230,140,0.35)' }}>
-                        <div style={{ fontSize: '0.58rem', color: '#98A7CD' }}>LIVES</div>
-                        <div className="font-display text-green" style={{ fontSize: '0.88rem' }}>{user.playChances ?? 5}</div>
+                        <Zap size={14} className="text-green" style={{ margin: '0 auto 2px' }} />
+                        <div className="font-display text-green" style={{ fontSize: '0.86rem' }}>{user.playChances ?? 5}</div>
                       </div>
                     </div>
 
