@@ -239,6 +239,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
       unread: true,
     };
     setNotifications((prev) => [item, ...prev].slice(0, 12));
+    soundEngine.notify();
     setHeadsUp(item);
     setTimeout(() => {
       setHeadsUp((curr) => (curr?.id === item.id ? null : curr));
@@ -819,24 +820,26 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
             position: 'relative',
           }}
         >
-          {/* Android Heads-Up Gaming Notification Banner */}
+          {/* Android Heads-Up Gaming Notification Banner (aligned cleanly below sticky HUD) */}
           {headsUp && !showSplash && (
             <div
+              className="winner-popup-card"
               onClick={() => {
                 setHeadsUp(null);
                 setNotifOpen(true);
               }}
               style={{
-                position: 'absolute',
-                top: 40,
+                position: fullScreenMobile ? 'fixed' : 'absolute',
+                top: fullScreenMobile ? 'calc(76px + env(safe-area-inset-top, 0px))' : 76,
                 left: 12,
                 right: 12,
-                zIndex: 40,
-                padding: '10px 12px',
+                zIndex: 60,
+                padding: '10px 13px',
                 borderRadius: 16,
-                background: 'rgba(18, 26, 54, 0.96)',
-                border: '1px solid var(--neon-cyan)',
-                boxShadow: '0 12px 30px rgba(0,0,0,0.7)',
+                background: 'rgba(12, 18, 42, 0.96)',
+                backdropFilter: 'blur(12px)',
+                border: '1.5px solid var(--neon-cyan)',
+                boxShadow: '0 14px 32px rgba(0,0,0,0.75), 0 0 18px rgba(54,229,255,0.25)',
                 cursor: 'pointer',
               }}
             >

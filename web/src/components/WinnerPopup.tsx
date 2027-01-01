@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Coins, Gem, Sparkles, Trophy } from 'lucide-react';
+import { Coins, Gem, ShieldAlert, Sparkles, Trophy } from 'lucide-react';
 import { soundEngine } from '../lib/sound';
 
 export interface SolvedCrosswordWord {
@@ -140,8 +140,19 @@ export function WinnerPopup({
             </div>
           ))}
 
-        <div style={{ marginBottom: 8, filter: 'drop-shadow(0 0 18px rgba(255,202,87,0.75))' }}>
-          <Trophy size={54} className="text-gold" />
+        <div
+          style={{
+            marginBottom: 10,
+            filter: data.isLoser
+              ? 'drop-shadow(0 0 16px rgba(255,82,104,0.65))'
+              : 'drop-shadow(0 0 18px rgba(255,202,87,0.75))',
+          }}
+        >
+          {data.isLoser ? (
+            <ShieldAlert size={54} className="text-red" />
+          ) : (
+            <Trophy size={54} className="text-gold" />
+          )}
         </div>
 
         {data.trophyNumber && (
@@ -182,12 +193,20 @@ export function WinnerPopup({
         >
           {data.isLoser ? 'GAME OVER • MATCH FINISHED' : '💥 VICTORY BLAST 💥'}
         </div>
-        <h2 className="font-display text-gold" style={{ fontSize: '1.6rem', margin: '6px 0 6px' }}>
+        <h2
+          className={`font-display ${data.isLoser ? 'text-cyan' : 'text-gold'}`}
+          style={{ fontSize: '1.6rem', margin: '6px 0 6px' }}
+        >
           {data.isLoser ? `WINNER: ${data.winnerName}` : `${data.winnerName} WINS!`}
         </h2>
-        <p className="text-muted" style={{ fontSize: '0.84rem', marginBottom: 16 }}>
+        <p className="text-muted" style={{ fontSize: '0.84rem', marginBottom: data.isLoser ? 8 : 16 }}>
           {data.subtitle}
         </p>
+        {data.isLoser && (
+          <p style={{ fontSize: '0.76rem', color: '#98B4E8', marginBottom: 14 }}>
+            Nice try! Review the solved words below and jump into the next lobby.
+          </p>
+        )}
 
         {/* Winning Coins & Gems */}
         <div

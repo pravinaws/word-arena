@@ -120,6 +120,13 @@ class NeonSoundEngine {
     this.playTone(680, 0.055, 'triangle', 0.06);
   }
 
+  /** Crisp 2-note notification chime for heads-up banners & alerts */
+  notify() {
+    this.lastSpecialSfxAt = Date.now();
+    this.playTone(880, 0.09, 'sine', 0.08, 0);
+    this.playTone(1174.66, 0.16, 'triangle', 0.08, 85);
+  }
+
   /** Metallic coin spend sound (hints, lobby entry, conversions) */
   coinUse() {
     this.lastSpecialSfxAt = Date.now();
