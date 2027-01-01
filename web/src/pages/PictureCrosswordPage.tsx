@@ -67,8 +67,9 @@ export function PictureCrosswordPage() {
   const [wrongFlash, setWrongFlash] = useState(false);
   const [showLetterBank, setShowLetterBank] = useState(true);
 
-  // Hidden hint system state
+  // Hidden hint system state (picture clue icons hidden until hint requested)
   const [showHintPanel, setShowHintPanel] = useState(false);
+  const [revealedHintWordIds, setRevealedHintWordIds] = useState<string[]>([]);
   const [hintMessage, setHintMessage] = useState('');
   const [highlightedCell, setHighlightedCell] = useState<string | null>(null);
 
@@ -105,9 +106,11 @@ export function PictureCrosswordPage() {
     setEntries({});
     setMpFinished(null);
     try {
-      const b = await apiRequest<ClientCrosswordBoard>(`/crossword/level/${lvl}`);
+      const b = await apiRequest<any>(`/crossword/level/${lvl}`);
       setBoard(b);
       setCurrentLevel(b.levelNumber);
+      setEntries({ ...(b.prefilledCells || {}) });
+      setRevealedHintWordIds([]);
       setTimeLeft(b.timeLimitSec);
       setStartMs(Date.now());
       if (b.words[0]) {
@@ -329,8 +332,9 @@ export function PictureCrosswordPage() {
       });
       soundEngine.coinUse();
       setEntries((prev) => ({ ...prev, [`${res.row},${res.col}`]: res.letter }));
+      if (res.wordId) setRevealedHintWordIds((prev) => Array.from(new Set([...prev, res.wordId])));
       setHighlightedCell(`${res.row},${res.col}`);
-      setHintMessage(`💡 Hint (-${res.coinsSpent} Coins): Revealed "${res.letter}" • ${res.clueText || ''}`);
+      setHintMessage(`💡 Hint (-${res.coinsSpent}C): ${res.pictureIcon || ''} "${res.letter}" • ${res.clueText || ''}`);
       await refreshUser();
     } catch (err: any) {
       soundEngine.wrong();
@@ -799,10 +803,13 @@ export function PictureCrosswordPage() {
                             position: 'relative',
                           }}
                         >
-                          <span style={{ fontSize: '1.35rem', lineHeight: 1 }}>{primary.pictureIcon}</span>
-                          <span style={{ fontSize: '0.62rem', fontWeight: 900, color: '#fff', marginTop: 1 }}>
-                            {primary.direction === 'H' ? '→' : '↓'}
-                          </span>
+                          {revealedHintWordIds.includes(primary.id) ? (
+                            <span style={{ fontSize: '1.3rem', lineHeight: 1 }}>{primary.pictureIcon}</span>
+                          ) : (
+                            <span style={{ fontSize: '0.82rem', fontWeight: 900, color: '#FFCA57' }}>
+                              {(primary as any).number || ''}{primary.direction === 'H' ? '→' : '↓'}
+                            </span>
+                          )}
                         </button>
                       );
                     }

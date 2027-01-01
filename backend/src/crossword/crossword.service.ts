@@ -200,6 +200,7 @@ export class CrosswordService implements OnModuleInit {
       col: targetCell.col,
       letter: targetCell.letter,
       clueText: target.clueText,
+      pictureIcon: target.pictureIcon,
       coinsSpent: hintCostCoins,
       coinBalance: walletRes.coinBalance,
     };

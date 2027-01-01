@@ -155,6 +155,7 @@ export function KotlinPreviewPage() {
   const [cwSelectedCell, setCwSelectedCell] = useState<{ row: number; col: number } | null>(null);
   const [cwSelectedWordId, setCwSelectedWordId] = useState<string | null>(null);
   const [cwCorrectWords, setCwCorrectWords] = useState<string[]>([]);
+  const [cwRevealedHintIds, setCwRevealedHintIds] = useState<string[]>([]);
   const [cwHintText, setCwHintText] = useState('');
 
   // Android Word Chain & Missing Letter mini-games
@@ -240,8 +241,9 @@ export function KotlinPreviewPage() {
       const b = await apiRequest(`/crossword/level/${lvl}`);
       setCwBoard(b);
       setCwLevel(b.levelNumber);
-      setCwEntries({});
+      setCwEntries({ ...(b.prefilledCells || {}) });
       setCwCorrectWords([]);
+      setCwRevealedHintIds([]);
       setCwHintText('');
       if (b.words?.[0]) {
         setCwSelectedWordId(b.words[0].id);
@@ -448,7 +450,7 @@ export function KotlinPreviewPage() {
       }
       setLobbyBoard(p.board);
       setLobbyMatchOver(false);
-      setLobbyEntries({});
+      setLobbyEntries({ ...(p.board?.prefilledCells || {}) });
       setLobbyCorrectWords([]);
       if (p.board?.words?.[0]) {
         setLobbySelWordId(p.board.words[0].id);
@@ -1699,13 +1701,18 @@ export function KotlinPreviewPage() {
                         {/* AUTO-DISPLAYED LIVE SYNCHRONIZED CROSSWORD BOARD WHEN GAME STARTS */}
                         {lobbyBoard ? (
                           <div style={{ background: '#121A36', borderRadius: 16, padding: 10, border: '1.5px solid rgba(54,229,255,0.5)' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                              <span className="font-display text-cyan" style={{ fontSize: '0.72rem' }}>
-                                WORDS: {lobbyCorrectWords.length}/{lobbyBoard.words?.length || 0}
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 4, flexWrap: 'wrap' }}>
+                              <span className="font-display text-cyan" style={{ fontSize: '0.7rem' }}>
+                                {lobbyCorrectWords.length}/{lobbyBoard.words?.length || 0}
                               </span>
-                              <span className="text-muted" style={{ fontSize: '0.62rem' }}>
-                                No Hints in Challenge
-                              </span>
+                              {(() => {
+                                const aw = lobbyBoard.words?.find((w: any) => w.id === lobbySelWordId) || lobbyBoard.words?.[0];
+                                return aw?.anagramHint ? (
+                                  <span style={{ fontSize: '0.64rem', color: '#FFCA57', fontWeight: 800, letterSpacing: '0.1em' }}>
+                                    🔤 {aw.anagramHint}
+                                  </span>
+                                ) : null;
+                              })()}
                             </div>
 
                             {/* Private Synchronized Grid */}
@@ -1745,6 +1752,7 @@ export function KotlinPreviewPage() {
                                       );
                                     }
                                     if (clue) {
+                                      const isSel = lobbySelWordId === clue.id;
                                       return (
                                         <button
                                           key={k}
@@ -1757,13 +1765,15 @@ export function KotlinPreviewPage() {
                                             width: 32,
                                             height: 32,
                                             borderRadius: 7,
-                                            background: 'rgba(119,59,255,0.28)',
-                                            border: '1px solid #9D6BFF',
-                                            fontSize: '1rem',
+                                            background: isSel ? 'rgba(54,229,255,0.28)' : 'rgba(119,59,255,0.28)',
+                                            border: isSel ? '1px solid #36E5FF' : '1px solid #9D6BFF',
+                                            color: '#FFCA57',
+                                            fontWeight: 900,
+                                            fontSize: '0.66rem',
                                             cursor: 'pointer',
                                           }}
                                         >
-                                          {clue.pictureIcon}
+                                          {clue.number || ''}{clue.direction === 'H' ? '→' : '↓'}
                                         </button>
                                       );
                                     }
@@ -2135,7 +2145,8 @@ export function KotlinPreviewPage() {
                                   });
                                   soundEngine.coinUse();
                                   setCwEntries((p) => ({ ...p, [`${h.row},${h.col}`]: h.letter }));
-                                  setCwHintText(`💡 -10C: "${h.letter}" • ${h.clueText || ''}`);
+                                  if (h.wordId) setCwRevealedHintIds((prev) => Array.from(new Set([...prev, h.wordId])));
+                                  setCwHintText(`💡 -10C: ${h.pictureIcon || ''} "${h.letter}" • ${h.clueText || ''}`);
                                   refreshUser();
                                 } catch (err: any) {
                                   setCwHintText(err.message || 'Need 10 Coins for hint');
@@ -2184,6 +2195,7 @@ export function KotlinPreviewPage() {
                                   );
                                 }
                                 if (clue) {
+                                  const showIcon = cwRevealedHintIds.includes(clue.id);
                                   return (
                                     <button
                                       key={k}
@@ -2196,9 +2208,11 @@ export function KotlinPreviewPage() {
                                         width: 34,
                                         height: 34,
                                         borderRadius: 8,
-                                        background: `${clue.colorAccent}33`,
-                                        border: `1.5px solid ${clue.colorAccent}`,
-                                        fontSize: '0.95rem',
+                                        background: showIcon ? `${clue.colorAccent}33` : 'rgba(119,59,255,0.26)',
+                                        border: showIcon ? `1.5px solid ${clue.colorAccent}` : '1.5px solid #9D6BFF',
+                                        color: '#FFCA57',
+                                        fontWeight: 900,
+                                        fontSize: showIcon ? '0.95rem' : '0.68rem',
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'center',
@@ -2206,7 +2220,7 @@ export function KotlinPreviewPage() {
                                       }}
                                       title={`${clue.direction === 'H' ? 'Across' : 'Down'}`}
                                     >
-                                      {clue.pictureIcon}
+                                      {showIcon ? clue.pictureIcon : `${clue.number || ''}${clue.direction === 'H' ? '→' : '↓'}`}
                                     </button>
                                   );
                                 }

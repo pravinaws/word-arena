@@ -82,6 +82,28 @@ function shuffleWithRng<T>(arr: T[], rng: () => number): T[] {
   return copy;
 }
 
+// Ring buffer of recently used words so words never repeat back-to-back while playing
+const RECENT_WORDS_LIMIT = 45;
+const recentlyUsedWords: string[] = [];
+
+function recordUsedWords(words: string[]) {
+  for (const w of words) {
+    if (!recentlyUsedWords.includes(w)) recentlyUsedWords.push(w);
+  }
+  while (recentlyUsedWords.length > RECENT_WORDS_LIMIT) {
+    recentlyUsedWords.shift();
+  }
+}
+
+function makeAnagram(word: string, rng: () => number): string {
+  const letters = word.split('');
+  for (let tries = 0; tries < 8; tries++) {
+    const shuffled = shuffleWithRng(letters, rng).join('');
+    if (shuffled !== word) return shuffled;
+  }
+  return letters.reverse().join('');
+}
+
 /**
  * Automatic Picture-Clue Crossword Generator.
  * Dynamically creates interconnected horizontal & vertical layouts (Plus, Cross, T, L, Irregular),
@@ -92,7 +114,8 @@ export function generateAutomaticCrossword(
   seedOffset = 0,
 ): GeneratedCrossword {
   const spec = getCrosswordDifficulty(levelNumber);
-  const rng = mulberry32(levelNumber * 7919 + seedOffset * 104729 + 1337);
+  const liveEntropy = Math.floor(Math.random() * 100000);
+  const rng = mulberry32(levelNumber * 7919 + seedOffset * 104729 + liveEntropy + 1337);
 
   let pool = PICTURE_VOCABULARY.filter(
     (v) => v.word.length >= spec.minLen && v.word.length <= spec.maxLen,
@@ -101,6 +124,11 @@ export function generateAutomaticCrossword(
     pool = PICTURE_VOCABULARY.filter(
       (v) => v.word.length >= Math.max(3, spec.minLen - 1) && v.word.length <= spec.maxLen + 1,
     );
+  }
+  // Prefer fresh words not played recently so words never repeat back-to-back
+  const freshPool = pool.filter((v) => !recentlyUsedWords.includes(v.word));
+  if (freshPool.length >= spec.minWords + 2) {
+    pool = freshPool;
   }
 
   const targetCount =
@@ -302,6 +330,8 @@ export function generateAutomaticCrossword(
       rng,
     );
 
+    recordUsedWords(placedWords.map((pw) => pw.word));
+
     return {
       levelNumber,
       rows: finalMaxR + 1,
@@ -320,8 +350,25 @@ export function generateAutomaticCrossword(
 
 /**
  * Strips all solution letters & hidden clue explanations before sending to clients.
+ * - Adds anagramHint (scrambled letters) for challenge mode support.
+ * - For harder games / big words (length >= 6 or level >= 50), pre-fills 1 random character on the board!
  */
 export function toClientCrosswordBoard(puzzleId: string, board: GeneratedCrossword) {
+  const rng = mulberry32(board.levelNumber * 4099 + puzzleId.charCodeAt(0) * 131);
+  const prefilledCells: Record<string, string> = {};
+
+  for (const w of board.words) {
+    if (w.length >= 6 || board.levelNumber >= 50) {
+      const wordCells = board.cells.filter((c) => c.wordIds.includes(w.id));
+      const nonInter = wordCells.filter((c) => !c.isIntersection);
+      const pickPool = nonInter.length > 0 ? nonInter : wordCells;
+      if (pickPool.length > 0) {
+        const chosen = pickPool[Math.floor(rng() * pickPool.length)];
+        prefilledCells[`${chosen.row},${chosen.col}`] = chosen.letter;
+      }
+    }
+  }
+
   return {
     puzzleId,
     levelNumber: board.levelNumber,
@@ -330,8 +377,10 @@ export function toClientCrosswordBoard(puzzleId: string, board: GeneratedCrosswo
     difficultyLabel: board.difficultyLabel,
     timeLimitSec: board.timeLimitSec,
     letterBank: board.letterBank,
-    words: board.words.map((w) => ({
+    prefilledCells,
+    words: board.words.map((w, idx) => ({
       id: w.id,
+      number: idx + 1,
       direction: w.direction,
       startRow: w.startRow,
       startCol: w.startCol,
@@ -339,6 +388,7 @@ export function toClientCrosswordBoard(puzzleId: string, board: GeneratedCrosswo
       clueRow: w.clueRow,
       clueCol: w.clueCol,
       pictureIcon: w.pictureIcon,
+      anagramHint: makeAnagram(w.word, rng),
       category: w.category,
       colorAccent: w.colorAccent,
     })),

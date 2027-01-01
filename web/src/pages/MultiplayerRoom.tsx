@@ -89,7 +89,7 @@ export function MultiplayerRoom() {
       }
       setBoard(p.board);
       setMatchOver(false);
-      setEntries({});
+      setEntries({ ...(p.board?.prefilledCells || {}) });
       setCorrectWords([]);
       setTimeLeft(p.board?.timeLimitSec ?? 90);
       if (p.board?.words?.[0]) {
@@ -571,13 +571,18 @@ export function MultiplayerRoom() {
       {board && (
         <div className="neon-card pulse-glow" style={{ padding: 22 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <span className="badge-pill" style={{ background: 'rgba(41,230,140,0.16)', color: 'var(--neon-green)' }}>
                 WORDS: {correctWords.length} / {board.words?.length || 0}
               </span>
-              <span className="text-muted" style={{ fontSize: '0.78rem' }}>
-                Private Board • Opponents cannot see your letters
-              </span>
+              {(() => {
+                const aw = board.words?.find((w: any) => w.id === selWordId) || board.words?.[0];
+                return aw?.anagramHint ? (
+                  <span className="badge-pill" style={{ background: 'rgba(119,59,255,0.22)', color: '#E2D4FF', border: '1px solid rgba(157,107,255,0.5)' }}>
+                    🔤 Anagram #{aw.number || 1}: <strong className="text-gold" style={{ letterSpacing: '0.14em', marginLeft: 4 }}>{aw.anagramHint}</strong>
+                  </span>
+                ) : null;
+              })()}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span className="font-display" style={{ color: timeLeft <= 15 ? 'var(--neon-red)' : 'var(--neon-cyan)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
@@ -622,10 +627,12 @@ export function MultiplayerRoom() {
                     );
                   }
                   if (clue) {
+                    const isActiveWord = selWordId === clue.id;
                     return (
                       <button
                         key={k}
                         type="button"
+                        title={`Word #${clue.number || 1} (${clue.direction === 'H' ? 'Across' : 'Down'}) • Anagram: ${clue.anagramHint || ''}`}
                         onClick={() => {
                           setSelWordId(clue.id);
                           setSelCell({ row: clue.startRow, col: clue.startCol });
@@ -634,13 +641,15 @@ export function MultiplayerRoom() {
                           width: 44,
                           height: 44,
                           borderRadius: 10,
-                          background: 'rgba(119,59,255,0.28)',
-                          border: '1.5px solid #9D6BFF',
-                          fontSize: '1.35rem',
+                          background: isActiveWord ? 'rgba(54,229,255,0.28)' : 'rgba(119,59,255,0.24)',
+                          border: isActiveWord ? '1.5px solid #36E5FF' : '1.5px solid #9D6BFF',
+                          color: '#FFCA57',
+                          fontWeight: 900,
+                          fontSize: '0.78rem',
                           cursor: 'pointer',
                         }}
                       >
-                        {clue.pictureIcon}
+                        {clue.number || ''}{clue.direction === 'H' ? '→' : '↓'}
                       </button>
                     );
                   }
