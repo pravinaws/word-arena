@@ -1,3 +1,5 @@
+import { EXTENDED_ENGLISH_WORDS } from './dictionary-15k';
+
 export interface VocabEntry {
   word: string;
   category:
@@ -296,3 +298,37 @@ export const PICTURE_VOCABULARY: VocabEntry[] = [
   { word: 'ASTRONAUT', category: 'science', icon: '🧑‍🚀', clueText: 'Explorer trained to travel in outer space', colorAccent: '#FFCA57' },
   { word: 'LIGHTHOUSE', category: 'geography', icon: '🗼', clueText: 'Tall coastal tower guiding ships at night', colorAccent: '#FB7185' },
 ];
+
+const FALLBACK_THEMES: Array<{
+  category: VocabEntry['category'];
+  icon: string;
+  colorAccent: string;
+}> = [
+  { category: 'objects', icon: '✨', colorAccent: '#36E5FF' },
+  { category: 'science', icon: '⚡', colorAccent: '#A78BFA' },
+  { category: 'nature', icon: '🌟', colorAccent: '#29E68C' },
+  { category: 'geography', icon: '🧭', colorAccent: '#FFCA57' },
+  { category: 'food', icon: '🎯', colorAccent: '#FB923C' },
+  { category: 'transport', icon: '🚀', colorAccent: '#60A5FA' },
+  { category: 'animals', icon: '🔥', colorAccent: '#F472B6' },
+];
+
+// Merge 18,627+ clean common English words into PICTURE_VOCABULARY (deduplicated)
+(() => {
+  const existing = new Set(PICTURE_VOCABULARY.map((v) => v.word));
+  for (let i = 0; i < EXTENDED_ENGLISH_WORDS.length; i++) {
+    const w = EXTENDED_ENGLISH_WORDS[i];
+    if (existing.has(w)) continue;
+    existing.add(w);
+    const theme = FALLBACK_THEMES[i % FALLBACK_THEMES.length];
+    PICTURE_VOCABULARY.push({
+      word: w,
+      category: theme.category,
+      icon: theme.icon,
+      clueText: `${w.length}-letter word starting with "${w[0]}" and ending with "${w[w.length - 1]}"`,
+      colorAccent: theme.colorAccent,
+    });
+  }
+})();
+
+export const TOTAL_VOCABULARY_COUNT = PICTURE_VOCABULARY.length;

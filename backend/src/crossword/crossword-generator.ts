@@ -83,17 +83,36 @@ function shuffleWithRng<T>(arr: T[], rng: () => number): T[] {
   return copy;
 }
 
-// Large ring buffer of recently used words (180) so across 10,000+ players words repeat very rarely
-const RECENT_WORDS_LIMIT = 180;
-const recentlyUsedWords: string[] = [];
+// Huge 4,000-word anti-repeat ring buffer with O(1) Set lookup across 18,600+ words
+const RECENT_WORDS_LIMIT = 4000;
+const recentlyUsedQueue: string[] = [];
+const recentlyUsedSet = new Set<string>();
 
 function recordUsedWords(words: string[]) {
   for (const w of words) {
-    if (!recentlyUsedWords.includes(w)) recentlyUsedWords.push(w);
+    if (!recentlyUsedSet.has(w)) {
+      recentlyUsedSet.add(w);
+      recentlyUsedQueue.push(w);
+    }
   }
-  while (recentlyUsedWords.length > RECENT_WORDS_LIMIT) {
-    recentlyUsedWords.shift();
+  while (recentlyUsedQueue.length > RECENT_WORDS_LIMIT) {
+    const oldest = recentlyUsedQueue.shift();
+    if (oldest) recentlyUsedSet.delete(oldest);
   }
+}
+
+function sampleRandomSubset<T>(arr: T[], count: number, rng: () => number): T[] {
+  if (arr.length <= count) return shuffleWithRng(arr, rng);
+  const picked = new Set<number>();
+  const out: T[] = [];
+  while (out.length < count && picked.size < arr.length) {
+    const idx = Math.floor(rng() * arr.length);
+    if (!picked.has(idx)) {
+      picked.add(idx);
+      out.push(arr[idx]);
+    }
+  }
+  return out;
 }
 
 function makeAnagram(word: string, rng: () => number): string {
@@ -126,8 +145,8 @@ export function generateAutomaticCrossword(
       (v) => v.word.length >= Math.max(3, spec.minLen - 1) && v.word.length <= spec.maxLen + 1,
     );
   }
-  // Prefer fresh words not played recently so words never repeat back-to-back
-  const freshPool = pool.filter((v) => !recentlyUsedWords.includes(v.word));
+  // Prefer fresh words not played in the last 4,000 words so repetition is ultra-rare
+  const freshPool = pool.filter((v) => !recentlyUsedSet.has(v.word));
   if (freshPool.length >= spec.minWords + 2) {
     pool = freshPool;
   }
@@ -137,7 +156,8 @@ export function generateAutomaticCrossword(
     Math.floor(rng() * (spec.maxWords - spec.minWords + 1));
 
   for (let attempt = 0; attempt < 40; attempt++) {
-    const candidates = shuffleWithRng(pool, rng);
+    // Fast O(160) uniform random sample from the 18,600+ word pool per attempt
+    const candidates = sampleRandomSubset(pool, 160, rng);
     const grid = new Map<string, string>(); // "r,c" -> letter
     const placed: Array<{ entry: VocabEntry; dir: Direction; row: number; col: number }> = [];
 
