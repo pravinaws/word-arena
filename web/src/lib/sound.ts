@@ -3,6 +3,26 @@ class NeonSoundEngine {
   private sfxEnabled = true;
   private musicEnabled = false;
   private musicInterval: number | null = null;
+  private lastSpecialSfxAt = 0;
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      // Unlock mobile Web Audio API on very first touch/tap & play tactile SFX on every button tap
+      const unlockAndTap = (e: Event) => {
+        this.ensureCtx();
+        const target = e.target as HTMLElement | null;
+        if (target && target.closest('button')) {
+          setTimeout(() => {
+            if (Date.now() - this.lastSpecialSfxAt > 90) {
+              this.click();
+            }
+          }, 10);
+        }
+      };
+      window.addEventListener('pointerdown', unlockAndTap, { passive: true, capture: true });
+      window.addEventListener('touchstart', () => this.ensureCtx(), { passive: true, once: true });
+    }
+  }
 
   private ensureCtx(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -102,12 +122,14 @@ class NeonSoundEngine {
 
   /** Metallic coin spend sound (hints, lobby entry, conversions) */
   coinUse() {
+    this.lastSpecialSfxAt = Date.now();
     this.playTone(987.77, 0.08, 'sine', 0.09, 0);
     this.playTone(1318.51, 0.16, 'triangle', 0.08, 65);
   }
 
   /** Sparkling coin cascade when earning or depositing coins */
   coinEarn() {
+    this.lastSpecialSfxAt = Date.now();
     [880, 1046.5, 1318.51, 1567.98].forEach((f, i) => {
       this.playTone(f, 0.14, 'triangle', 0.09, i * 60);
     });
@@ -115,24 +137,28 @@ class NeonSoundEngine {
 
   /** Crystalline diamond chime for Gems (refill play chance / gem store) */
   gemUse() {
+    this.lastSpecialSfxAt = Date.now();
     this.playTone(1174.66, 0.1, 'sine', 0.09, 0);
     this.playTone(1567.98, 0.12, 'sine', 0.09, 70);
     this.playTone(2093.0, 0.22, 'triangle', 0.08, 140);
   }
 
   correct() {
+    this.lastSpecialSfxAt = Date.now();
     this.playTone(523.25, 0.11, 'sine', 0.09, 0);
     this.playTone(659.25, 0.13, 'sine', 0.09, 80);
     this.playTone(783.99, 0.2, 'triangle', 0.1, 160);
   }
 
   wrong() {
+    this.lastSpecialSfxAt = Date.now();
     this.playTone(210, 0.16, 'sawtooth', 0.07, 0);
     this.playTone(155, 0.22, 'sawtooth', 0.07, 105);
   }
 
   /** Gentle descending melody on defeat / time up / lobby cancel */
   loss() {
+    this.lastSpecialSfxAt = Date.now();
     this.playTone(392.0, 0.18, 'triangle', 0.08, 0);
     this.playTone(349.23, 0.18, 'triangle', 0.08, 170);
     this.playTone(293.66, 0.22, 'triangle', 0.08, 340);
@@ -140,11 +166,13 @@ class NeonSoundEngine {
   }
 
   countdown() {
+    this.lastSpecialSfxAt = Date.now();
     this.playTone(480, 0.09, 'square', 0.05);
   }
 
   /** Celebratory confetti cannon pop + sparkle burst for Winner Popup Blast */
   blast() {
+    this.lastSpecialSfxAt = Date.now();
     if (!this.sfxEnabled) return;
     const ctx = this.ensureCtx();
     if (!ctx) return;

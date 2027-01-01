@@ -1363,15 +1363,15 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
           ) : (
             /* 2. AUTHENTICATED ANDROID APP BODY — Full-Screen Scrollable UI + Floating Transparent HUD */
             <div style={{ position: 'relative', flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              {/* Floating Transparent 2027 AAA Top HUD (zero background hiding page on scroll) */}
+              {/* Floating Sticky Transparent 2027 AAA Top HUD (locked in place on mobile) */}
               <div
                 style={{
-                  position: 'absolute',
-                  top: 0,
+                  position: fullScreenMobile ? 'fixed' : 'absolute',
+                  top: fullScreenMobile ? 'env(safe-area-inset-top, 0px)' : 0,
                   left: 0,
                   right: 0,
-                  zIndex: 20,
-                  padding: '4px 14px 6px',
+                  zIndex: 50,
+                  padding: '6px 14px 6px',
                   background: 'transparent',
                   borderBottom: 'none',
                   pointerEvents: 'none',
@@ -3317,19 +3317,19 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                 )}
               </div>
 
-              {/* Floating Translucent 4-Tab Bottom Navigation Bar: Home | Lobby | Wallet | Settings */}
+              {/* Floating Sticky 4-Tab Bottom Navigation Bar (locked to bottom on mobile) */}
               <div
                 style={{
-                  position: 'absolute',
+                  position: fullScreenMobile ? 'fixed' : 'absolute',
                   bottom: 0,
                   left: 0,
                   right: 0,
-                  zIndex: 20,
+                  zIndex: 50,
                   display: 'grid',
                   gridTemplateColumns: 'repeat(4, 1fr)',
-                  padding: '8px 8px 12px',
-                  background: 'rgba(13, 19, 43, 0.78)',
-                  backdropFilter: 'blur(12px)',
+                  padding: fullScreenMobile ? '8px 8px calc(12px + env(safe-area-inset-bottom, 0px))' : '8px 8px 12px',
+                  background: 'rgba(13, 19, 43, 0.86)',
+                  backdropFilter: 'blur(14px)',
                   borderTop: '1px solid rgba(119,59,255,0.32)',
                   alignItems: 'center',
                 }}
