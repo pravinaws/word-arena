@@ -2614,30 +2614,6 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                 {/* TAB 2: ALL GAMES INSIDE ANDROID (CROSSWORD, STAGE CHAIN, DAILY SURGE, WORD CHAIN, MISSING LETTER, 10-GAME CATALOG) */}
                 {tab === 'puzzle' && (
                   <>
-                    {/* Compact Mobile Game Mode Switcher */}
-                    <div style={{ display: 'flex', gap: 5, overflowX: 'auto', paddingBottom: 2 }}>
-                      {[
-                        { id: 'crossword' as const, label: '🎨 Crossword' },
-                        { id: 'stage' as const, label: `⚡ Lvl ${stageMap?.currentStage ?? 1}` },
-                        { id: 'daily' as const, label: '🌟 Daily' },
-                        { id: 'chain' as const, label: '🔗 Chain' },
-                        { id: 'missing' as const, label: '🧩 Missing' },
-                        { id: 'catalog' as const, label: '🎮 All 10' },
-                      ].map((m) => (
-                        <button
-                          key={m.id}
-                          type="button"
-                          className={androidGameMode === m.id ? 'btn-neon' : 'btn-ghost'}
-                          style={{ padding: '5px 8px', fontSize: '0.68rem', flexShrink: 0 }}
-                          onClick={() => {
-                            soundEngine.click();
-                            setAndroidGameMode(m.id);
-                          }}
-                        >
-                          {m.label}
-                        </button>
-                      ))}
-                    </div>
 
                     {/* 1. FULL-SCREEN MOBILE PICTURE CROSSWORD */}
                     {androidGameMode === 'crossword' && cwBoard && (
