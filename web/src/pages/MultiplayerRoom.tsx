@@ -132,12 +132,17 @@ export function MultiplayerRoom() {
       syncLobbies('');
     };
 
+    const onLobbiesUpdated = (list: any[]) => {
+      if (Array.isArray(list)) setOpenLobbies(list);
+    };
+
     socket.on('cw:room_state', onRoomState);
     socket.on('cw:timer', onTimer);
     socket.on('cw:countdown', onCountdown);
     socket.on('cw:start_board', onStartBoard);
     socket.on('cw:finished', onFinished);
     socket.on('cw:cancelled', onCancelled);
+    socket.on('cw:lobbies_updated', onLobbiesUpdated);
 
     return () => {
       socket.off('cw:room_state', onRoomState);
@@ -146,8 +151,21 @@ export function MultiplayerRoom() {
       socket.off('cw:start_board', onStartBoard);
       socket.off('cw:finished', onFinished);
       socket.off('cw:cancelled', onCancelled);
+      socket.off('cw:lobbies_updated', onLobbiesUpdated);
     };
   }, [user?.id]);
+
+  // Continuous live lobby sync every 5 seconds while browsing open lobbies
+  useEffect(() => {
+    if (room) return;
+    const t = setInterval(() => {
+      const q = roomSearch.trim();
+      apiRequest(`/crossword/lobbies${q ? `?q=${encodeURIComponent(q)}` : ''}`)
+        .then((list) => setOpenLobbies(list || []))
+        .catch(() => {});
+    }, 5000);
+    return () => clearInterval(t);
+  }, [!!room, roomSearch]);
 
   // 1-second local lobby countdown
   useEffect(() => {

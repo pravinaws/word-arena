@@ -121,14 +121,73 @@ export class CrosswordGateway implements OnModuleInit {
     }
   }
 
+  private autoRoomCounter = 1;
+
   /**
-   * Returns 5 live open lobbies (player-created + common tables) for "Search Lobby".
+   * Auto-creates 2 brand-new live lobbies whenever all open waiting lobbies are consumed
+   * (or fewer than 2 open waiting lobbies remain), so live rooms are ALWAYS ready.
+   */
+  replenishLiveLobbies() {
+    const openWaiting = Array.from(this.rooms.values()).filter((r) => {
+      if (r.status !== 'waiting') return false;
+      const active = Array.from(r.players.values()).filter((p) => !p.left).length;
+      return active < r.maxPlayers;
+    });
+
+    if (openWaiting.length < 2) {
+      const templates = [
+        { name: 'Live Neon Surge', fee: 50, level: 3, diff: 'soft' as const, maxP: 3 },
+        { name: 'Live Pro Arena', fee: 100, level: 12, diff: 'easy' as const, maxP: 6 },
+        { name: 'Live Cyber Blitz', fee: 250, level: 25, diff: 'easy' as const, maxP: 6 },
+        { name: 'Live Hard Master', fee: 500, level: 250, diff: 'hard' as const, maxP: 6 },
+      ];
+      // Always auto-create 2 fresh live lobbies when consumed
+      for (let i = 0; i < 2; i++) {
+        const tpl = templates[(this.autoRoomCounter++) % templates.length];
+        const code = genRoomCode();
+        const puzzleId = randomUUID();
+        const board = generateAutomaticCrossword(tpl.level, Math.floor(Math.random() * 10000));
+        this.crosswordService.registerLiveBoard(puzzleId, board);
+        this.rooms.set(code, {
+          roomCode: code,
+          name: `${tpl.name} #${this.autoRoomCounter}`,
+          difficulty: tpl.diff,
+          hostUserId: null,
+          levelNumber: tpl.level,
+          entryFeeCoins: tpl.fee,
+          prizePoolCoins: 0,
+          maxPlayers: tpl.maxP,
+          status: 'waiting',
+          puzzleId,
+          board,
+          players: new Map(),
+          startedAtMs: null,
+          matchTimer: null,
+          lobbyEndsAtMs: null,
+          lobbyTimer: null,
+          isPublicCommon: true,
+        });
+      }
+      this.logger.log(`Auto-created 2 fresh live lobbies (open waiting was ${openWaiting.length})`);
+    }
+  }
+
+  private broadcastLiveLobbies() {
+    this.replenishLiveLobbies();
+    if (this.server) {
+      this.server.emit('cw:lobbies_updated', this.getLiveLobbies());
+    }
+  }
+
+  /**
+   * Returns live open lobbies (player-created + common tables) for "Search Lobby".
    */
   getLiveLobbies(query?: string) {
     this.ensureFiveCommonLobbies();
+    this.replenishLiveLobbies();
     const q = (query || '').trim().toLowerCase();
     const all = Array.from(this.rooms.values())
-      .filter((r) => r.status === 'waiting' || r.status === 'in_progress')
+      .filter((r) => r.status === 'waiting')
       .filter((r) => {
         if (!q) return true;
         return (
@@ -140,7 +199,7 @@ export class CrosswordGateway implements OnModuleInit {
       // Show player-created / active rooms first, then common tables
       .sort((a, b) => b.players.size - a.players.size || a.entryFeeCoins - b.entryFeeCoins);
 
-    return all.slice(0, 5).map((r) => ({
+    return all.slice(0, 7).map((r) => ({
       roomCode: r.roomCode,
       name: r.name,
       levelNumber: r.levelNumber,
@@ -259,6 +318,7 @@ export class CrosswordGateway implements OnModuleInit {
     this.clearLobbyTimer(room);
     const code = room.roomCode;
     room.status = 'countdown';
+    this.broadcastLiveLobbies();
     let sec = 3;
     this.server.to(code).emit('cw:countdown', { roomCode: code, secondsLeft: sec });
 
@@ -497,6 +557,7 @@ export class CrosswordGateway implements OnModuleInit {
     this.scheduleLobbyWait(room, 50);
     const snapshot = this.serializeRoom(room);
     this.server.to(roomCode).emit('cw:room_state', snapshot);
+    this.broadcastLiveLobbies();
     return { ok: true, room: snapshot };
   }
 
@@ -554,6 +615,7 @@ export class CrosswordGateway implements OnModuleInit {
     }
     const snapshot = this.serializeRoom(room);
     this.server.to(code).emit('cw:room_state', snapshot);
+    this.broadcastLiveLobbies();
 
     // Quick Auto-Start: if all seats in the lobby are filled, start right away!
     const activeCount = Array.from(room.players.values()).filter((p) => !p.left).length;
@@ -586,6 +648,7 @@ export class CrosswordGateway implements OnModuleInit {
     await client.leave(code);
     const snapshot = this.serializeRoom(room);
     this.server.to(code).emit('cw:room_state', snapshot);
+    this.broadcastLiveLobbies();
 
     // If match is in progress and only 1 active player remains, they win the pot!
     const remaining = Array.from(room.players.values()).filter((pl) => !pl.left);

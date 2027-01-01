@@ -484,12 +484,16 @@ export function KotlinPreviewPage() {
       refreshUser();
       apiRequest('/crossword/lobbies').then(setOpenLobbies).catch(() => {});
     };
+    const onLobbiesUpdated = (list: any[]) => {
+      if (Array.isArray(list)) setOpenLobbies(list);
+    };
     socket.on('cw:room_state', onCwRoomState);
     socket.on('cw:timer', onCwTimer);
     socket.on('cw:countdown', onCwCountdown);
     socket.on('cw:start_board', onCwStartBoard);
     socket.on('cw:finished', onCwFinished);
     socket.on('cw:cancelled', onCwCancelled);
+    socket.on('cw:lobbies_updated', onLobbiesUpdated);
     return () => {
       socket.off('cw:room_state', onCwRoomState);
       socket.off('cw:timer', onCwTimer);
@@ -497,8 +501,20 @@ export function KotlinPreviewPage() {
       socket.off('cw:start_board', onCwStartBoard);
       socket.off('cw:finished', onCwFinished);
       socket.off('cw:cancelled', onCwCancelled);
+      socket.off('cw:lobbies_updated', onLobbiesUpdated);
     };
   }, [user?.id]);
+
+  // Continuous live lobby sync every 5 seconds while viewing Android Lobby directory
+  useEffect(() => {
+    if (!user || tab !== 'arena' || activeLobby) return;
+    const t = setInterval(() => {
+      apiRequest(`/crossword/lobbies${roomCode.trim() ? `?q=${encodeURIComponent(roomCode.trim())}` : ''}`)
+        .then(setOpenLobbies)
+        .catch(() => {});
+    }, 5000);
+    return () => clearInterval(t);
+  }, [user?.id, tab, !!activeLobby, roomCode]);
 
   useEffect(() => {
     if (lobbyWaitSec === null || lobbyWaitSec <= 0) return;
