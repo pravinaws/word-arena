@@ -170,6 +170,7 @@ export function KotlinPreviewPage() {
   const [customInr, setCustomInr] = useState(100);
   const [withdrawCoins, setWithdrawCoins] = useState(5000);
   const [payoutUpi, setPayoutUpi] = useState('player@upi');
+  const [androidWithdrawWarn, setAndroidWithdrawWarn] = useState('');
 
   // Settings state
   const [displayName, setDisplayName] = useState('');
@@ -2754,20 +2755,23 @@ export function KotlinPreviewPage() {
                       </div>
                     </div>
 
-                    {/* Withdraw to Bank / UPI (Min 5,000 Coins = ₹500) */}
+                    {/* Withdraw to Bank / UPI */}
                     <div style={{ background: '#121A36', borderRadius: 16, padding: 13, border: '1px solid rgba(255,46,151,0.35)' }}>
                       <div className="font-display text-magenta" style={{ fontSize: '0.76rem', marginBottom: 6 }}>
-                        🏦 Withdraw to Bank / UPI (Min 5,000 C)
+                        🏦 Withdraw to Bank / UPI
                       </div>
                       <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
                         <input
                           type="number"
-                          min={5000}
+                          min={100}
                           step={500}
                           className="neon-input"
                           style={{ width: 92, padding: '6px 8px', fontSize: '0.72rem' }}
                           value={withdrawCoins}
-                          onChange={(e) => setWithdrawCoins(Number(e.target.value) || 5000)}
+                          onChange={(e) => {
+                            setAndroidWithdrawWarn('');
+                            setWithdrawCoins(Math.max(0, Number(e.target.value) || 0));
+                          }}
                         />
                         <input
                           className="neon-input"
@@ -2777,25 +2781,42 @@ export function KotlinPreviewPage() {
                           onChange={(e) => setPayoutUpi(e.target.value)}
                         />
                       </div>
+                      {androidWithdrawWarn && (
+                        <div style={{ marginBottom: 6, padding: '6px 8px', borderRadius: 8, background: 'rgba(255,82,104,0.2)', border: '1px solid var(--neon-red)', color: '#ffa2b0', fontSize: '0.66rem', fontWeight: 700 }}>
+                          {androidWithdrawWarn}
+                        </div>
+                      )}
                       <button
                         type="button"
-                        className="btn-ghost"
-                        style={{ width: '100%', padding: '7px', fontSize: '0.72rem', borderColor: 'rgba(255,46,151,0.5)' }}
-                        disabled={busy || user.coinBalance < 5000}
-                        onClick={() =>
+                        className="btn-neon btn-magenta"
+                        style={{ width: '100%', padding: '7px', fontSize: '0.72rem' }}
+                        disabled={busy}
+                        onClick={() => {
+                          setAndroidWithdrawWarn('');
+                          if (user.coinBalance < 5000) {
+                            soundEngine.wrong();
+                            setAndroidWithdrawWarn(`Low credit! Minimum 5,000 Coins required (need ${(5000 - user.coinBalance).toLocaleString()} more).`);
+                            return;
+                          }
+                          if (withdrawCoins < 5000 || withdrawCoins > user.coinBalance) {
+                            soundEngine.wrong();
+                            setAndroidWithdrawWarn(`Enter between 5,000 and ${user.coinBalance.toLocaleString()} Coins.`);
+                            return;
+                          }
                           runWalletAction(async () => {
                             const res = await apiRequest('/wallet/withdraw', {
                               method: 'POST',
                               body: JSON.stringify({ coins: withdrawCoins, payoutDestination: payoutUpi }),
                             });
                             return { channel: 'Rewards', title: 'Withdrawal Requested', msg: `${res.withdrawal.coinsRequested}C → ₹${res.withdrawal.netPayoutInr}` };
-                          })
-                        }
+                          });
+                        }}
                       >
-                        {user.coinBalance < 5000
-                          ? `Need ${(5000 - user.coinBalance).toLocaleString()} more Coins`
-                          : `Withdraw ${withdrawCoins.toLocaleString()} C (₹${Math.round(withdrawCoins / 10)})`}
+                        Withdraw {withdrawCoins.toLocaleString()} Coins
                       </button>
+                      <div style={{ marginTop: 6, textAlign: 'center', fontSize: '0.68rem', color: '#29E68C', fontWeight: 700 }}>
+                        You will receive: ₹{((withdrawCoins / 10) * 0.95).toFixed(2)} to Bank / UPI
+                      </div>
                     </div>
 
                     <div style={{ background: '#121A36', borderRadius: 16, padding: 13 }}>

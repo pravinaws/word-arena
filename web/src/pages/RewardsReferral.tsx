@@ -30,6 +30,7 @@ export function RewardsReferral() {
   const [rzpOrder, setRzpOrder] = useState<RazorpayOrderData | null>(null);
   const [withdrawCoins, setWithdrawCoins] = useState(5000);
   const [payoutDest, setPayoutDest] = useState('player@upi');
+  const [withdrawWarn, setWithdrawWarn] = useState('');
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -90,12 +91,24 @@ export function RewardsReferral() {
 
   const handleWithdraw = (e: React.FormEvent) => {
     e.preventDefault();
+    setWithdrawWarn('');
+    const bal = wallet?.coinBalance ?? 0;
+    if (bal < 5000) {
+      soundEngine.wrong();
+      setWithdrawWarn(`Low credit! Minimum 5,000 Coins required to withdraw (need ${(5000 - bal).toLocaleString()} more Coins).`);
+      return;
+    }
+    if (withdrawCoins < 5000 || withdrawCoins > bal) {
+      soundEngine.wrong();
+      setWithdrawWarn(`Enter between 5,000 and ${bal.toLocaleString()} Coins.`);
+      return;
+    }
     runAction(async () => {
       const res = await apiRequest('/wallet/withdraw', {
         method: 'POST',
         body: JSON.stringify({ coins: withdrawCoins, payoutDestination: payoutDest }),
       });
-      return `Withdrawal request submitted! ${res.withdrawal.coinsRequested} Coins → ₹${res.withdrawal.netPayoutInr} net (after ₹${res.withdrawal.ownerMarginInr} 5% platform margin).`;
+      return `Withdrawal requested! ₹${res.withdrawal.netPayoutInr} will be sent to ${payoutDest}.`;
     });
   };
 
@@ -295,57 +308,41 @@ export function RewardsReferral() {
         </div>
 
         <div className="neon-card neon-card-magenta" style={{ padding: 24 }}>
-          <h3 className="font-display text-magenta" style={{ fontSize: '1.08rem', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <ArrowLeftRight size={19} /> Convert &amp; Withdraw (100 Coins = ₹10)
+          <h3 className="font-display text-magenta" style={{ fontSize: '1.08rem', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <ArrowLeftRight size={19} /> Withdraw to Bank / UPI
           </h3>
-          <p className="text-muted" style={{ fontSize: '0.82rem', marginBottom: 12 }}>
-            Minimum withdrawal: <strong className="text-gold">5,000 Coins (₹500)</strong> • 5% Platform Margin deducted on payout.
-          </p>
-          <div style={{ marginBottom: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: 4 }}>
-              <span className="text-muted">Progress to 5,000 Coins Minimum</span>
-              <span className="text-cyan">{Math.min(100, Math.round(((wallet?.coinBalance ?? 0) / 5000) * 100))}%</span>
-            </div>
-            <div style={{ height: 8, borderRadius: 999, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-              <div
-                style={{
-                  width: `${Math.min(100, Math.round(((wallet?.coinBalance ?? 0) / 5000) * 100))}%`,
-                  height: '100%',
-                  background: 'linear-gradient(90deg, var(--neon-gold), var(--neon-green))',
-                }}
-              />
-            </div>
-          </div>
           <form onSubmit={handleWithdraw} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', gap: 8 }}>
               <input
                 type="number"
-                min={5000}
+                min={100}
                 step={100}
                 className="neon-input"
                 value={withdrawCoins}
-                onChange={(e) => setWithdrawCoins(Number(e.target.value) || 5000)}
-                placeholder="Coins (min 5000)"
+                onChange={(e) => {
+                  setWithdrawWarn('');
+                  setWithdrawCoins(Math.max(0, Number(e.target.value) || 0));
+                }}
+                placeholder="Coins to withdraw"
               />
               <input
                 className="neon-input"
                 value={payoutDest}
                 onChange={(e) => setPayoutDest(e.target.value)}
-                placeholder="Sandbox UPI ID"
+                placeholder="UPI ID / Bank A/C"
               />
             </div>
-            <div className="text-muted" style={{ fontSize: '0.78rem' }}>
-              Gross: <strong className="text-gold">₹{(withdrawCoins / 10).toFixed(2)}</strong> • 5% Owner Margin: <strong className="text-magenta">-₹{((withdrawCoins / 10) * 0.05).toFixed(2)}</strong> • Net Payout: <strong className="text-green">₹{((withdrawCoins / 10) * 0.95).toFixed(2)}</strong>
-            </div>
-            <button
-              type="submit"
-              className="btn-neon btn-magenta"
-              disabled={busy || (wallet?.coinBalance ?? 0) < 5000}
-            >
-              {(wallet?.coinBalance ?? 0) < 5000
-                ? `Need ${(5000 - (wallet?.coinBalance ?? 0)).toLocaleString()} More Coins to Withdraw`
-                : `Request Withdraw (₹${((withdrawCoins / 10) * 0.95).toFixed(2)} Net)`}
+            {withdrawWarn && (
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,82,104,0.18)', border: '1px solid var(--neon-red)', color: '#ffa2b0', fontSize: '0.78rem', fontWeight: 700 }}>
+                {withdrawWarn}
+              </div>
+            )}
+            <button type="submit" className="btn-neon btn-magenta" disabled={busy}>
+              Withdraw {withdrawCoins.toLocaleString()} Coins
             </button>
+            <div style={{ textAlign: 'center', padding: '8px 10px', borderRadius: 10, background: 'rgba(41,230,140,0.1)', border: '1px solid rgba(41,230,140,0.3)', fontSize: '0.82rem' }}>
+              You will receive: <strong className="text-green">₹{((withdrawCoins / 10) * 0.95).toFixed(2)}</strong> to Bank / UPI
+            </div>
           </form>
           {withdrawals.length > 0 && (
             <div style={{ marginTop: 12, fontSize: '0.78rem', color: 'var(--text-muted)' }}>
