@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Clock, Info, Play, Trophy, Users } from 'lucide-react';
+import { apiRequest } from '../lib/api';
 import { soundEngine } from '../lib/sound';
 import { WordChainArena } from '../components/WordChainArena';
 
@@ -172,11 +173,24 @@ export function GamesCatalogPage({ onNavigate }: { onNavigate: (tab: string) => 
   const [chainInput, setChainInput] = useState('');
   const [chainMsg, setChainMsg] = useState('');
 
-  // Missing Letter live mini-mode
+  // Missing Letter live mini-mode (18,671-word non-repeating DB pool)
   const [mIdx, setMIdx] = useState(0);
   const [mScore, setMScore] = useState(0);
   const [mStreak, setMStreak] = useState(0);
   const [mMsg, setMMsg] = useState('');
+  const [liveMissing, setLiveMissing] = useState<any>(null);
+
+  const loadNextMissingWord = () => {
+    apiRequest('/games/missing-letter')
+      .then((w) => setLiveMissing(w))
+      .catch(() => setLiveMissing(MISSING_WORDS[(mIdx + 1) % MISSING_WORDS.length]));
+  };
+
+  useEffect(() => {
+    if (miniMode === 'missing' && !liveMissing) {
+      loadNextMissingWord();
+    }
+  }, [miniMode]);
 
   const lastWord = chainWords[chainWords.length - 1];
   const requiredLetter = lastWord[lastWord.length - 1];
@@ -216,7 +230,7 @@ export function GamesCatalogPage({ onNavigate }: { onNavigate: (tab: string) => 
     }
   };
 
-  const curMissing = MISSING_WORDS[mIdx % MISSING_WORDS.length];
+  const curMissing = liveMissing || MISSING_WORDS[mIdx % MISSING_WORDS.length];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
@@ -274,6 +288,7 @@ export function GamesCatalogPage({ onNavigate }: { onNavigate: (tab: string) => 
                         setMStreak((s) => s + 1);
                         setMMsg(`✓ Correct! ${curMissing.full} (+100 pts)`);
                         setMIdx((i) => i + 1);
+                        loadNextMissingWord();
                       } else {
                         soundEngine.wrong();
                         setMStreak(0);

@@ -65,6 +65,8 @@ export class StagesController {
     string,
     { stage: number; word: string; scrambled: string; hint: string; category: string; startedAtMs: number }
   >();
+  // Per-user anti-repeat tracker (up to 4,000 words) so stages never repeat words
+  private readonly userUsedStageWords = new Map<string, Set<string>>();
 
   constructor(
     @InjectRepository(PlayerProfile) private readonly profilesRepo: Repository<PlayerProfile>,
@@ -90,7 +92,21 @@ export class StagesController {
     let pool = combined.filter((w) => w.word.length >= minLen && w.word.length <= maxLen);
     if (pool.length === 0) pool = combined;
 
+    // Exclude words this player has already seen so words never repeat
+    let usedSet = this.userUsedStageWords.get(userId);
+    if (!usedSet) {
+      usedSet = new Set<string>();
+      this.userUsedStageWords.set(userId, usedSet);
+    }
+    const freshPool = pool.filter((w) => !usedSet!.has(w.word));
+    if (freshPool.length > 0) {
+      pool = freshPool;
+    } else if (usedSet.size > 4000) {
+      usedSet.clear();
+    }
+
     const picked = pool[Math.floor(Math.random() * pool.length)];
+    usedSet.add(picked.word);
     // Build starter hint pattern (e.g. MEAT -> _ E _ _, big 6+ letter words -> 2 hint letters)
     const hintCount = picked.word.length >= 6 ? 2 : 1;
     const hintSlots = Array(picked.word.length).fill('_');

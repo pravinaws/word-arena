@@ -188,11 +188,24 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
   const [cwRevealedHintIds, setCwRevealedHintIds] = useState<string[]>([]);
   const [cwHintText, setCwHintText] = useState('');
 
-  // Android Word Chain & Missing Letter mini-games
+  // Android Word Chain & Missing Letter mini-games (18,671-word non-repeating DB pool)
   const [chainWords, setChainWords] = useState<string[]>(['NEON']);
   const [chainInput, setChainInput] = useState('');
   const [missingIdx, setMissingIdx] = useState(0);
   const [missingScore, setMissingScore] = useState(0);
+  const [liveMissingWord, setLiveMissingWord] = useState<any>(null);
+
+  const loadAndroidMissingWord = () => {
+    apiRequest('/games/missing-letter')
+      .then((w) => setLiveMissingWord(w))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    if (user && tab === 'puzzle' && androidGameMode === 'missing' && !liveMissingWord) {
+      loadAndroidMissingWord();
+    }
+  }, [user?.id, tab, androidGameMode]);
 
   // Puzzle / Stage state
   const [daily, setDaily] = useState<any>(null);
@@ -3123,37 +3136,34 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                         </div>
 
                         {(() => {
-                          const list = [
-                            { d: 'N _ O N', m: 'E', h: 'Glowing arcade gas', opts: ['A', 'E', 'I', 'O'] },
-                            { d: 'A R _ N A', m: 'E', h: 'Multiplayer battleground', opts: ['E', 'O', 'U', 'A'] },
-                            { d: 'G A L _ X Y', m: 'A', h: 'Billions of stars', opts: ['A', 'E', 'O', 'U'] },
-                            { d: 'P L A _ E T', m: 'N', h: 'Orbits a star', opts: ['M', 'N', 'R', 'T'] },
-                            { d: 'T R O _ H Y', m: 'P', h: 'Champion cup', opts: ['B', 'P', 'F', 'V'] },
-                            { d: 'V O L _ A N O', m: 'C', h: 'Erupts with lava', opts: ['C', 'K', 'G', 'S'] },
-                            { d: 'C R Y _ T A L', m: 'S', h: 'Sparkling mineral', opts: ['C', 'S', 'Z', 'T'] },
-                            { d: 'P H O _ N I X', m: 'E', h: 'Mythical fire bird', opts: ['A', 'E', 'I', 'O'] },
-                          ];
-                          const cur = list[missingIdx % list.length];
+                          const cur = liveMissingWord || {
+                            display: 'G A L _ X Y',
+                            missing: 'A',
+                            full: 'GALAXY',
+                            hint: 'Loading random non-repeating word...',
+                            options: ['A', 'E', 'O', 'U'],
+                          };
                           return (
                             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18, textAlign: 'center' }}>
                               <div className="font-display" style={{ fontSize: '2.1rem', letterSpacing: '0.2em', color: '#fff', textShadow: '0 0 18px rgba(54,229,255,0.45)' }}>
-                                {cur.d}
+                                {cur.display}
                               </div>
                               <div className="text-muted" style={{ fontSize: '0.84rem' }}>
-                                Hint: <strong style={{ color: '#F2F6FF' }}>{cur.h}</strong>
+                                Hint: <strong style={{ color: '#F2F6FF' }}>{cur.hint}</strong>
                               </div>
                               <div style={{ display: 'flex', justifyContent: 'center', gap: 12 }}>
-                                {cur.opts.map((o) => (
+                                {(cur.options || []).map((o: string) => (
                                   <button
                                     key={o}
                                     className="letter-tile"
                                     style={{ width: 52, height: 56, fontSize: '1.25rem' }}
                                     onClick={() => {
-                                      if (o === cur.m) {
+                                      if (o === cur.missing) {
                                         soundEngine.correct();
                                         setMissingScore((s) => s + 100);
                                         setMissingIdx((i) => i + 1);
-                                        setStatus('Correct! +100 pts');
+                                        setStatus(`Correct! ${cur.full} (+100 pts)`);
+                                        loadAndroidMissingWord();
                                       } else {
                                         soundEngine.wrong();
                                         setStatus('Try another letter!');
