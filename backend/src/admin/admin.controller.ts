@@ -2,11 +2,13 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   NotFoundException,
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -18,6 +20,7 @@ import {
   Match,
   MatchPlayer,
   OwnerRevenueLedger,
+  PictureClueEntity,
   PlayerProfile,
   Puzzle,
   RewardLedger,
@@ -29,6 +32,8 @@ import {
 import { scrambleWord } from '../database/seed.service';
 import { WalletService } from '../wallet/wallet.service';
 import { CrosswordGateway } from '../crossword/crossword.gateway';
+import { CrosswordService } from '../crossword/crossword.service';
+import { getLiveVocabularyCount } from '../crossword/vocabulary';
 
 const STATE_GEO: Record<string, { city: string; lat: number; lng: number }> = {
   Maharashtra: { city: 'Mumbai', lat: 19.076, lng: 72.8777 },
@@ -70,8 +75,10 @@ export class AdminController {
     @InjectRepository(WithdrawalRequest) private readonly withdrawalsRepo: Repository<WithdrawalRequest>,
     @InjectRepository(OwnerRevenueLedger) private readonly ownerRevenueRepo: Repository<OwnerRevenueLedger>,
     @InjectRepository(RewardLedger) private readonly ledgerRepo: Repository<RewardLedger>,
+    @InjectRepository(PictureClueEntity) private readonly cluesRepo: Repository<PictureClueEntity>,
     private readonly walletService: WalletService,
     private readonly crosswordGateway: CrosswordGateway,
+    private readonly crosswordService: CrosswordService,
   ) {}
 
   @Get('overview')
@@ -443,5 +450,86 @@ export class AdminController {
     report.status = body.status;
     await this.reportsRepo.save(report);
     return report;
+  }
+
+  // ==================== DB VOCABULARY MANAGEMENT (DAILY SYNC) ====================
+
+  @Get('vocabulary')
+  async listVocabulary(@Query('q') q?: string, @Query('limit') limit?: string) {
+    const take = Math.min(200, Math.max(20, Number(limit || 80)));
+    const dbCount = await this.cluesRepo.count();
+    const all = await this.cluesRepo.find({
+      order: { word: 'ASC' },
+      take: q ? 5000 : take,
+    });
+    const search = (q || '').trim().toUpperCase();
+    const filtered = search
+      ? all.filter(
+          (w) =>
+            w.word.toUpperCase().includes(search) ||
+            (w.category || '').toUpperCase().includes(search) ||
+            (w.clueText || '').toUpperCase().includes(search),
+        )
+      : all;
+
+    return {
+      dbWordCount: dbCount,
+      liveTotalCount: getLiveVocabularyCount(),
+      words: filtered.slice(0, take),
+    };
+  }
+
+  @Post('vocabulary')
+  async addVocabulary(
+    @Body()
+    body: {
+      word?: string;
+      bulkWords?: string;
+      category?: string;
+      icon?: string;
+      clueText?: string;
+    },
+  ) {
+    const items: Array<{ word: string; category?: string; icon?: string; clueText?: string }> = [];
+    if (body.word?.trim()) {
+      items.push({
+        word: body.word.trim(),
+        category: body.category,
+        icon: body.icon,
+        clueText: body.clueText,
+      });
+    }
+    if (body.bulkWords?.trim()) {
+      const tokens = body.bulkWords
+        .split(/[\s,;|]+/)
+        .map((t) => t.trim().toUpperCase())
+        .filter((t) => /^[A-Z]{3,15}$/.test(t));
+      for (const w of tokens) {
+        items.push({ word: w, category: body.category || 'objects', icon: body.icon || '✨' });
+      }
+    }
+    if (items.length === 0) {
+      throw new BadRequestException('Provide a valid word (3–15 A–Z letters) or bulkWords list.');
+    }
+    return this.crosswordService.addDailyWordsToDb(items);
+  }
+
+  @Post('vocabulary/sync')
+  syncVocabulary() {
+    return this.crosswordService.syncVocabularyFromDb();
+  }
+
+  @Post('vocabulary/seed-all')
+  seedAllVocabulary() {
+    return this.crosswordService.seedFullVocabularyToDb();
+  }
+
+  @Delete('vocabulary/:word')
+  async deleteVocabulary(@Param('word') word: string) {
+    const clean = decodeURIComponent(word || '').trim().toUpperCase();
+    const row = await this.cluesRepo.findOne({ where: { word: clean } });
+    if (!row) throw new NotFoundException('Vocabulary word not found');
+    await this.cluesRepo.remove(row);
+    return { deleted: true, word: row.word };
   }
 }

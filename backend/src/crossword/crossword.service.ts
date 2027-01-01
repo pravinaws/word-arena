@@ -9,7 +9,12 @@ import {
   GeneratedCrossword,
   toClientCrosswordBoard,
 } from './crossword-generator';
-import { PICTURE_VOCABULARY } from './vocabulary';
+import {
+  getLiveVocabularyCount,
+  mergeDbVocabularyEntries,
+  PICTURE_VOCABULARY,
+  VocabEntry,
+} from './vocabulary';
 
 @Injectable()
 export class CrosswordService implements OnModuleInit {
@@ -38,7 +43,101 @@ export class CrosswordService implements OnModuleInit {
 
   async onModuleInit() {
     await this.seedPictureClues();
+    await this.syncVocabularyFromDb();
     await this.seedInitial20Levels();
+    // Auto-sync vocabulary from DB every 5 minutes so multi-node clusters pick up newly added daily words
+    setInterval(() => {
+      this.syncVocabularyFromDb().catch(() => {});
+    }, 5 * 60_000).unref();
+  }
+
+  /**
+   * Syncs all approved words from the `picture_clues` database table into the live generator pool.
+   */
+  async syncVocabularyFromDb() {
+    const rows = await this.cluesRepo.find({ where: { approved: true } });
+    const mapped: VocabEntry[] = rows.map((r) => ({
+      word: r.word.toUpperCase(),
+      category: (r.category as VocabEntry['category']) || 'objects',
+      icon: r.icon || '✨',
+      clueText: r.clueText || `${r.word.length}-letter word`,
+      colorAccent: r.colorAccent || '#36E5FF',
+    }));
+    const added = mergeDbVocabularyEntries(mapped);
+    this.logger.log(
+      `Synced ${rows.length} words from DB (${added} newly merged, ${getLiveVocabularyCount()} total active in generator)`,
+    );
+    return {
+      dbWordCount: rows.length,
+      newlyMerged: added,
+      liveTotalCount: getLiveVocabularyCount(),
+    };
+  }
+
+  /**
+   * Adds one or many new words into the DB (`picture_clues`) and immediately syncs them live.
+   */
+  async addDailyWordsToDb(items: Array<{
+    word: string;
+    category?: string;
+    icon?: string;
+    clueText?: string;
+    colorAccent?: string;
+  }>) {
+    let inserted = 0;
+    let skipped = 0;
+    for (const item of items) {
+      const clean = (item.word || '').trim().toUpperCase();
+      if (!/^[A-Z]{3,15}$/.test(clean)) {
+        skipped++;
+        continue;
+      }
+      const exists = await this.cluesRepo.findOne({ where: { word: clean } });
+      if (exists) {
+        skipped++;
+        continue;
+      }
+      await this.cluesRepo.save(
+        this.cluesRepo.create({
+          word: clean,
+          category: item.category?.trim() || 'objects',
+          icon: item.icon?.trim() || '✨',
+          clueText:
+            item.clueText?.trim() ||
+            `${clean.length}-letter word starting with "${clean[0]}" and ending with "${clean[clean.length - 1]}"`,
+          colorAccent: item.colorAccent?.trim() || '#36E5FF',
+          approved: true,
+        }),
+      );
+      inserted++;
+    }
+    const sync = await this.syncVocabularyFromDb();
+    return { inserted, skipped, ...sync };
+  }
+
+  /**
+   * Batch-imports the entire 18,600+ built-in dictionary into the `picture_clues` DB table in chunks.
+   */
+  async seedFullVocabularyToDb() {
+    const existingRows = await this.cluesRepo.find({ select: ['word'] });
+    const existingSet = new Set(existingRows.map((r) => r.word.toUpperCase()));
+    const toInsert = PICTURE_VOCABULARY.filter((v) => !existingSet.has(v.word)).map((v) =>
+      this.cluesRepo.create({
+        word: v.word,
+        category: v.category,
+        icon: v.icon,
+        clueText: v.clueText,
+        colorAccent: v.colorAccent,
+        approved: true,
+      }),
+    );
+
+    const chunkSize = 500;
+    for (let i = 0; i < toInsert.length; i += chunkSize) {
+      await this.cluesRepo.save(toInsert.slice(i, i + chunkSize));
+    }
+    const sync = await this.syncVocabularyFromDb();
+    return { seededCount: toInsert.length, ...sync };
   }
 
   private async seedPictureClues() {

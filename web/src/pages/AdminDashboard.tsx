@@ -3,7 +3,9 @@ import {
   Activity,
   ArrowDownCircle,
   ArrowUpCircle,
+  BookOpen,
   Coins,
+  Database,
   Globe,
   History,
   LogOut,
@@ -13,12 +15,13 @@ import {
   RefreshCw,
   Search,
   ShieldAlert,
+  Trash2,
   TrendingUp,
   Users,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 
-type AdminTab = 'overview' | 'map' | 'players' | 'financials' | 'puzzles';
+type AdminTab = 'overview' | 'map' | 'players' | 'financials' | 'vocabulary' | 'puzzles';
 
 export function AdminDashboard({
   standalone = false,
@@ -36,6 +39,15 @@ export function AdminDashboard({
   const [reports, setReports] = useState<any[]>([]);
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
   const [revenue, setRevenue] = useState<any[]>([]);
+  const [vocabData, setVocabData] = useState<{ dbWordCount: number; liveTotalCount: number; words: any[] } | null>(null);
+  const [vocabSearch, setVocabSearch] = useState('');
+  const [newVocabWord, setNewVocabWord] = useState('');
+  const [newVocabClue, setNewVocabClue] = useState('');
+  const [newVocabIcon, setNewVocabIcon] = useState('✨');
+  const [newVocabCat, setNewVocabCat] = useState('objects');
+  const [bulkVocabText, setBulkVocabText] = useState('');
+  const [vocabNotice, setVocabNotice] = useState('');
+  const [vocabBusy, setVocabBusy] = useState(false);
 
   const [selectedLoc, setSelectedLoc] = useState<{ state: string; city: string; lat: number; lng: number } | null>(null);
   const [playerSearch, setPlayerSearch] = useState('');
@@ -47,10 +59,19 @@ export function AdminDashboard({
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('hard');
   const [error, setError] = useState('');
 
+  const loadVocab = async (q = vocabSearch) => {
+    try {
+      const res = await apiRequest(`/admin/vocabulary${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`);
+      setVocabData(res);
+    } catch {
+      // ignore
+    }
+  };
+
   const loadAdmin = async () => {
     setLoading(true);
     try {
-      const [ov, lm, fin, u, p, r, wd, rev] = await Promise.all([
+      const [ov, lm, fin, u, p, r, wd, rev, vc] = await Promise.all([
         apiRequest('/admin/overview'),
         apiRequest('/admin/live-map'),
         apiRequest('/admin/financials'),
@@ -59,6 +80,7 @@ export function AdminDashboard({
         apiRequest('/admin/reports'),
         apiRequest('/admin/withdrawals'),
         apiRequest('/admin/revenue'),
+        apiRequest('/admin/vocabulary'),
       ]);
       setOverview(ov);
       setLiveMap(lm);
@@ -68,6 +90,7 @@ export function AdminDashboard({
       setReports(r);
       setWithdrawals(wd);
       setRevenue(rev);
+      setVocabData(vc);
       setError('');
     } catch (err: any) {
       setError(err.message || 'Admin access required');
@@ -187,6 +210,7 @@ export function AdminDashboard({
             ['map', 'Live Players Map', Globe],
             ['players', `Installations & Players (${users.length})`, Users],
             ['financials', `Earnings & Withdrawals (${withdrawals.length})`, Coins],
+            ['vocabulary', `Vocabulary DB (${vocabData?.dbWordCount ?? 0})`, BookOpen],
             ['puzzles', `Puzzles & Reports (${puzzles.length})`, Plus],
           ] as const
         ).map(([id, label, Icon]) => (
@@ -510,6 +534,234 @@ export function AdminDashboard({
                   <div className={t.coinsDelta >= 0 ? 'text-green font-display' : 'text-magenta font-display'} style={{ fontWeight: 800 }}>
                     {t.coinsDelta >= 0 ? '+' : ''}{t.coinsDelta} C
                   </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* VOCABULARY DB & DAILY WORD SYNC TAB */}
+      {adminTab === 'vocabulary' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="neon-card" style={{ padding: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+            <div>
+              <div className="font-display text-cyan" style={{ fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Database size={18} /> Database Word Vocabulary (Auto-Synced Daily)
+              </div>
+              <div className="text-muted" style={{ fontSize: '0.8rem', marginTop: 3 }}>
+                Stored in DB (`picture_clues`): <strong className="text-gold">{(vocabData?.dbWordCount ?? 0).toLocaleString()} words</strong> •
+                Active in Live Generator: <strong className="text-green">{(vocabData?.liveTotalCount ?? 0).toLocaleString()} words</strong>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn-neon"
+                disabled={vocabBusy}
+                style={{ padding: '7px 12px', fontSize: '0.78rem' }}
+                onClick={async () => {
+                  setVocabBusy(true);
+                  setVocabNotice('');
+                  try {
+                    const res = await apiRequest('/admin/vocabulary/sync', { method: 'POST' });
+                    setVocabNotice(`Synced ${res.dbWordCount.toLocaleString()} DB words into live game (${res.liveTotalCount.toLocaleString()} total active).`);
+                    await loadVocab();
+                  } finally {
+                    setVocabBusy(false);
+                  }
+                }}
+              >
+                <RefreshCw size={14} /> Sync From DB Now
+              </button>
+              <button
+                type="button"
+                className="btn-neon btn-gold"
+                disabled={vocabBusy}
+                style={{ padding: '7px 12px', fontSize: '0.78rem' }}
+                onClick={async () => {
+                  setVocabBusy(true);
+                  setVocabNotice('Batch importing all 18,600+ words into DB...');
+                  try {
+                    const res = await apiRequest('/admin/vocabulary/seed-all', { method: 'POST' });
+                    setVocabNotice(`Imported ${res.seededCount.toLocaleString()} words into DB! Total DB words: ${res.dbWordCount.toLocaleString()}.`);
+                    await loadVocab();
+                  } finally {
+                    setVocabBusy(false);
+                  }
+                }}
+              >
+                <Database size={14} /> Import Full 18,600+ Words to DB
+              </button>
+            </div>
+          </div>
+
+          {vocabNotice && (
+            <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(41,230,140,0.14)', border: '1px solid rgba(41,230,140,0.45)', color: '#29E68C', fontSize: '0.84rem', fontWeight: 700 }}>
+              {vocabNotice}
+            </div>
+          )}
+
+          <div className="grid-2">
+            {/* Add Single Word with Custom Clue & Icon */}
+            <form
+              className="neon-card"
+              style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setVocabBusy(true);
+                setVocabNotice('');
+                try {
+                  const res = await apiRequest('/admin/vocabulary', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      word: newVocabWord,
+                      category: newVocabCat,
+                      icon: newVocabIcon,
+                      clueText: newVocabClue,
+                    }),
+                  });
+                  setVocabNotice(`Added ${res.inserted} word to DB & synced live (Skipped: ${res.skipped}).`);
+                  setNewVocabWord('');
+                  setNewVocabClue('');
+                  await loadVocab();
+                } catch (err: any) {
+                  setVocabNotice(err?.message || 'Could not add word.');
+                } finally {
+                  setVocabBusy(false);
+                }
+              }}
+            >
+              <h3 className="font-display text-cyan" style={{ fontSize: '0.95rem', margin: 0 }}>
+                + Add Single Word to DB
+              </h3>
+              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 8 }}>
+                <input
+                  className="neon-input"
+                  placeholder="Word (3–15 letters, e.g. GALAXY)"
+                  value={newVocabWord}
+                  onChange={(e) => setNewVocabWord(e.target.value.toUpperCase())}
+                  required
+                />
+                <input
+                  className="neon-input"
+                  placeholder="Icon (✨)"
+                  value={newVocabIcon}
+                  onChange={(e) => setNewVocabIcon(e.target.value)}
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 8 }}>
+                <select className="neon-input" value={newVocabCat} onChange={(e) => setNewVocabCat(e.target.value)}>
+                  {['objects', 'nature', 'animals', 'food', 'transport', 'science', 'geography'].map((c) => (
+                    <option key={c} value={c} style={{ background: '#090B1A' }}>{c}</option>
+                  ))}
+                </select>
+                <input
+                  className="neon-input"
+                  placeholder="Clue (optional — auto-generated if empty)"
+                  value={newVocabClue}
+                  onChange={(e) => setNewVocabClue(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="btn-neon btn-magenta" disabled={vocabBusy}>
+                <Plus size={15} /> Save Word to DB &amp; Sync Live
+              </button>
+            </form>
+
+            {/* Bulk Paste Daily Words */}
+            <form
+              className="neon-card"
+              style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setVocabBusy(true);
+                setVocabNotice('');
+                try {
+                  const res = await apiRequest('/admin/vocabulary', {
+                    method: 'POST',
+                    body: JSON.stringify({ bulkWords: bulkVocabText, category: newVocabCat }),
+                  });
+                  setVocabNotice(`Bulk added ${res.inserted} new words to DB & synced live (Skipped duplicates: ${res.skipped}).`);
+                  setBulkVocabText('');
+                  await loadVocab();
+                } catch (err: any) {
+                  setVocabNotice(err?.message || 'Could not bulk add words.');
+                } finally {
+                  setVocabBusy(false);
+                }
+              }}
+            >
+              <h3 className="font-display text-gold" style={{ fontSize: '0.95rem', margin: 0 }}>
+                + Bulk Add Daily Words (Comma / Space / Newline)
+              </h3>
+              <textarea
+                className="neon-input"
+                rows={3}
+                placeholder="Paste words e.g. QUANTUM, NEBULA, HORIZON, VORTEX, PRISM..."
+                value={bulkVocabText}
+                onChange={(e) => setBulkVocabText(e.target.value.toUpperCase())}
+                required
+              />
+              <button type="submit" className="btn-neon btn-gold" disabled={vocabBusy}>
+                <Plus size={15} /> Bulk Save &amp; Sync to Live Game
+              </button>
+            </form>
+          </div>
+
+          {/* Searchable DB Words Table */}
+          <div className="neon-card" style={{ padding: 18 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+              <h3 className="font-display text-cyan" style={{ fontSize: '0.95rem', margin: 0 }}>
+                Stored Database Words (Showing {(vocabData?.words || []).length} of {(vocabData?.dbWordCount ?? 0).toLocaleString()})
+              </h3>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <input
+                  className="neon-input"
+                  style={{ width: 220, padding: '6px 10px', fontSize: '0.8rem' }}
+                  placeholder="Search DB words..."
+                  value={vocabSearch}
+                  onChange={(e) => setVocabSearch(e.target.value)}
+                />
+                <button type="button" className="btn-ghost" style={{ padding: '6px 12px', fontSize: '0.78rem' }} onClick={() => loadVocab(vocabSearch)}>
+                  <Search size={14} /> Search
+                </button>
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8, maxHeight: 360, overflowY: 'auto' }}>
+              {(vocabData?.words || []).map((w: any) => (
+                <div
+                  key={w.word}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 10,
+                    background: 'rgba(6,10,24,0.68)',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div className="font-display text-cyan" style={{ fontSize: '0.84rem' }}>
+                      {w.icon} {w.word}
+                    </div>
+                    <div className="text-muted" style={{ fontSize: '0.68rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {w.category} • {w.clueText}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    title="Delete word"
+                    style={{ padding: 5, color: '#ff8ea0', borderColor: 'rgba(255,82,104,0.35)' }}
+                    onClick={async () => {
+                      await apiRequest(`/admin/vocabulary/${encodeURIComponent(w.word)}`, { method: 'DELETE' });
+                      await loadVocab();
+                    }}
+                  >
+                    <Trash2 size={13} />
+                  </button>
                 </div>
               ))}
             </div>

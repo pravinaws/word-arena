@@ -332,3 +332,38 @@ const FALLBACK_THEMES: Array<{
 })();
 
 export const TOTAL_VOCABULARY_COUNT = PICTURE_VOCABULARY.length;
+
+const vocabIndexByWord = new Map<string, number>();
+PICTURE_VOCABULARY.forEach((v, idx) => vocabIndexByWord.set(v.word, idx));
+
+/**
+ * Merges words loaded from the database (`picture_clues` table) into the live in-memory
+ * vocabulary pool so newly added daily words become playable immediately without restart.
+ */
+export function mergeDbVocabularyEntries(entries: VocabEntry[]): number {
+  let added = 0;
+  for (const raw of entries) {
+    const word = (raw.word || '').trim().toUpperCase();
+    if (!/^[A-Z]{3,15}$/.test(word)) continue;
+    const normalized: VocabEntry = {
+      word,
+      category: raw.category || 'objects',
+      icon: raw.icon || '✨',
+      clueText: raw.clueText || `${word.length}-letter word starting with "${word[0]}"`,
+      colorAccent: raw.colorAccent || '#36E5FF',
+    };
+    const existingIdx = vocabIndexByWord.get(word);
+    if (existingIdx !== undefined) {
+      PICTURE_VOCABULARY[existingIdx] = normalized;
+    } else {
+      vocabIndexByWord.set(word, PICTURE_VOCABULARY.length);
+      PICTURE_VOCABULARY.push(normalized);
+      added++;
+    }
+  }
+  return added;
+}
+
+export function getLiveVocabularyCount(): number {
+  return PICTURE_VOCABULARY.length;
+}
