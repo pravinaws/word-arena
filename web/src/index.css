@@ -10,7 +10,7 @@
   --neon-green: #29E68C;
   --neon-red: #FF5268;
   --text-primary: #F2F6FF;
-  --text-muted: #98A7CD;
+  --text-muted: #B2C1E2;
 }
 
 * {
@@ -43,7 +43,9 @@ select {
 }
 
 body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Inter', 'Rajdhani', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   background-color: var(--bg-deep);
   background-image:
     radial-gradient(circle at 12% 10%, rgba(119, 59, 255, 0.22), transparent 42%),
@@ -57,8 +59,10 @@ body {
 }
 
 .font-display {
-  font-family: 'Orbitron', sans-serif;
-  letter-spacing: 0.04em;
+  font-family: 'Rajdhani', 'Orbitron', system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.045em;
+  line-height: 1.2;
 }
 
 .font-gaming {
