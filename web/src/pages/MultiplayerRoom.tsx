@@ -601,6 +601,7 @@ export function MultiplayerRoom() {
                   if (cell) {
                     const sel = selCell?.row === r && selCell?.col === c;
                     const done = cell.wordIds.some((id: string) => correctWords.includes(id));
+                    const isPrefilled = Boolean(board.prefilledCells?.[k]);
                     return (
                       <button
                         key={k}
@@ -610,15 +611,15 @@ export function MultiplayerRoom() {
                           setSelWordId(cell.wordIds[0]);
                         }}
                         style={{
-                          width: 44,
-                          height: 44,
+                          width: 46,
+                          height: 46,
                           borderRadius: 10,
                           fontFamily: 'Orbitron, sans-serif',
-                          fontSize: '1.1rem',
+                          fontSize: '1.12rem',
                           fontWeight: 800,
-                          color: done ? '#052814' : '#fff',
-                          background: done ? '#29E68C' : sel ? '#36E5FF' : '#19224B',
-                          border: cell.isIntersection ? '2px solid #FFCA57' : '1.5px solid rgba(54,229,255,0.45)',
+                          color: done ? '#052814' : isPrefilled ? '#FFCA57' : '#fff',
+                          background: done ? '#29E68C' : sel ? '#36E5FF' : isPrefilled ? 'rgba(255,202,87,0.18)' : '#19224B',
+                          border: cell.isIntersection ? '2px solid #FFCA57' : isPrefilled ? '1.5px solid rgba(255,202,87,0.75)' : '1.5px solid rgba(54,229,255,0.45)',
                           cursor: 'pointer',
                         }}
                       >

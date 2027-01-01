@@ -2097,26 +2097,54 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                           )}
                         </div>
 
-                        {/* AUTO-DISPLAYED LIVE SYNCHRONIZED CROSSWORD BOARD WHEN GAME STARTS */}
+                        {/* AUTO-DISPLAYED FULL-SCREEN LIVE SYNCHRONIZED CROSSWORD BOARD */}
                         {lobbyBoard ? (
-                          <div style={{ background: '#121A36', borderRadius: 16, padding: 10, border: '1.5px solid rgba(54,229,255,0.5)' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 4, flexWrap: 'wrap' }}>
-                              <span className="font-display text-cyan" style={{ fontSize: '0.7rem' }}>
+                          <div
+                            style={{
+                              position: fullScreenMobile ? 'fixed' : 'absolute',
+                              inset: 0,
+                              zIndex: 55,
+                              background: 'radial-gradient(circle at 20% 10%, rgba(119,59,255,0.28), transparent 45%), #090B1A',
+                              padding: fullScreenMobile ? 'calc(14px + env(safe-area-inset-top, 0px)) 14px calc(16px + env(safe-area-inset-bottom, 0px))' : '14px',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              justifyContent: 'space-between',
+                              gap: 10,
+                              overflowY: 'auto',
+                            }}
+                          >
+                            {/* Full-Screen Top Bar */}
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                              <button
+                                type="button"
+                                className="btn-ghost"
+                                title="Leave Game"
+                                style={{ padding: '6px 9px', borderColor: '#FF5268', color: '#ff8a9b' }}
+                                onClick={leaveAndroidLobby}
+                              >
+                                <ArrowLeft size={14} />
+                              </button>
+                              <div style={{ textAlign: 'center' }}>
+                                <div className="font-display text-gold" style={{ fontSize: '0.8rem' }}>
+                                  🏆 WIN {Math.floor((activeLobby.prizePoolCoins || (activeLobby.entryFeeCoins || 0) * (activeLobby.maxPlayers || 3)) * 0.7).toLocaleString()}C
+                                </div>
+                                {(() => {
+                                  const aw = lobbyBoard.words?.find((w: any) => w.id === lobbySelWordId) || lobbyBoard.words?.[0];
+                                  return aw?.anagramHint ? (
+                                    <div style={{ fontSize: '0.68rem', color: '#36E5FF', fontWeight: 800, letterSpacing: '0.12em' }}>
+                                      🔤 {aw.anagramHint}
+                                    </div>
+                                  ) : null;
+                                })()}
+                              </div>
+                              <span className="badge-pill" style={{ background: 'rgba(41,230,140,0.18)', color: '#29E68C', fontSize: '0.66rem' }}>
                                 {lobbyCorrectWords.length}/{lobbyBoard.words?.length || 0}
                               </span>
-                              {(() => {
-                                const aw = lobbyBoard.words?.find((w: any) => w.id === lobbySelWordId) || lobbyBoard.words?.[0];
-                                return aw?.anagramHint ? (
-                                  <span style={{ fontSize: '0.64rem', color: '#FFCA57', fontWeight: 800, letterSpacing: '0.1em' }}>
-                                    🔤 {aw.anagramHint}
-                                  </span>
-                                ) : null;
-                              })()}
                             </div>
 
-                            {/* Private Synchronized Grid */}
-                            <div style={{ overflowX: 'auto', display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
-                              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${lobbyBoard.cols}, 32px)`, gap: 4 }}>
+                            {/* Private Synchronized Grid (Full-Screen Centered) */}
+                            <div style={{ flex: 1, overflowX: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
+                              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${lobbyBoard.cols}, 38px)`, gap: 5 }}>
                                 {Array.from({ length: lobbyBoard.rows }).map((_, r) =>
                                   Array.from({ length: lobbyBoard.cols }).map((__, c) => {
                                     const k = `${r},${c}`;
@@ -2125,6 +2153,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                                     if (cell) {
                                       const sel = lobbySelCell?.row === r && lobbySelCell?.col === c;
                                       const done = cell.wordIds.some((id: string) => lobbyCorrectWords.includes(id));
+                                      const isPrefilled = Boolean(lobbyBoard.prefilledCells?.[k]);
                                       return (
                                         <button
                                           key={k}
@@ -2134,15 +2163,15 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                                             setLobbySelWordId(cell.wordIds[0]);
                                           }}
                                           style={{
-                                            width: 32,
-                                            height: 32,
-                                            borderRadius: 7,
+                                            width: 38,
+                                            height: 38,
+                                            borderRadius: 9,
                                             fontFamily: 'Orbitron, sans-serif',
-                                            fontSize: '0.84rem',
+                                            fontSize: '0.96rem',
                                             fontWeight: 800,
-                                            color: done ? '#052814' : '#fff',
-                                            background: done ? '#29E68C' : sel ? '#36E5FF' : '#19224B',
-                                            border: cell.isIntersection ? '1.5px solid #FFCA57' : '1px solid rgba(54,229,255,0.45)',
+                                            color: done ? '#052814' : isPrefilled ? '#FFCA57' : '#fff',
+                                            background: done ? '#29E68C' : sel ? '#36E5FF' : isPrefilled ? 'rgba(255,202,87,0.18)' : '#19224B',
+                                            border: cell.isIntersection ? '1.5px solid #FFCA57' : isPrefilled ? '1.5px solid rgba(255,202,87,0.75)' : '1px solid rgba(54,229,255,0.45)',
                                             cursor: 'pointer',
                                           }}
                                         >
@@ -2497,13 +2526,35 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                       ))}
                     </div>
 
-                    {/* 1. MOBILE PICTURE CROSSWORD */}
+                    {/* 1. FULL-SCREEN MOBILE PICTURE CROSSWORD */}
                     {androidGameMode === 'crossword' && cwBoard && (
-                      <div style={{ background: '#121A36', borderRadius: 16, padding: 12, border: '1px solid rgba(54,229,255,0.4)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 4 }}>
+                      <div
+                        style={{
+                          position: fullScreenMobile ? 'fixed' : 'absolute',
+                          inset: 0,
+                          zIndex: 55,
+                          background: 'radial-gradient(circle at 20% 10%, rgba(119,59,255,0.28), transparent 45%), #090B1A',
+                          padding: fullScreenMobile ? 'calc(14px + env(safe-area-inset-top, 0px)) 14px calc(16px + env(safe-area-inset-bottom, 0px))' : '14px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                          overflowY: 'auto',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                            <span className="font-display text-cyan" style={{ fontSize: '0.76rem' }}>
-                              CROSSWORD L{cwBoard.levelNumber}
+                            <button
+                              type="button"
+                              className="btn-ghost"
+                              title="Back to Home"
+                              style={{ padding: '5px 8px' }}
+                              onClick={() => setTab('home')}
+                            >
+                              <ArrowLeft size={14} />
+                            </button>
+                            <span className="font-display text-cyan" style={{ fontSize: '0.8rem' }}>
+                              L{cwBoard.levelNumber}
                             </span>
                             <button
                               type="button"

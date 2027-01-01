@@ -352,17 +352,25 @@ export function generateAutomaticCrossword(
 /**
  * Strips all solution letters & hidden clue explanations before sending to clients.
  * - Adds anagramHint (scrambled letters) for challenge mode support.
- * - Pre-fills starter anchor letters right inside the crossword boxes scaled by word length
- *   so players can guess every word cleanly:
- *   3-4 letters -> 1 letter | 5-6 letters -> 1-2 letters | 7-9 letters -> 2 letters | 10+ -> 3 letters.
+ * - Pre-fills starter hint letters inside the boxes so players can guess words easily (e.g. MEAT -> _ E _ _):
+ *   - 2-word boards: 1 letter per word
+ *   - 3+ word boards: 2 letters per word
+ *   - Big words (length >= 6): always at least 2 letters (3 for 10+ letters)
  */
 export function toClientCrosswordBoard(puzzleId: string, board: GeneratedCrossword) {
   const rng = mulberry32(board.levelNumber * 4099 + puzzleId.charCodeAt(0) * 131);
   const prefilledCells: Record<string, string> = {};
+  const wordCount = board.words.length;
 
   for (const w of board.words) {
-    const prefillCount = w.length >= 10 ? 3 : w.length >= 6 ? 2 : 1;
+    let prefillCount = wordCount >= 3 ? 2 : 1;
+    if (w.length >= 6) prefillCount = Math.max(prefillCount, 2);
+    if (w.length >= 10) prefillCount = Math.max(prefillCount, 3);
+    // Never reveal the entire word — always leave at least 2 blank boxes to guess
+    prefillCount = Math.min(prefillCount, Math.max(1, w.length - 2));
+
     const wordCells = board.cells.filter((c) => c.wordIds.includes(w.id));
+    // Prefer middle/inner non-intersection letters (like _ E _ _ for MEAT)
     const nonInter = wordCells.filter((c) => !c.isIntersection);
     const pickPool = shuffleWithRng(nonInter.length >= prefillCount ? nonInter : wordCells, rng);
 
