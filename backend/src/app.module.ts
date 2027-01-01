@@ -25,6 +25,7 @@ import { MatchesController } from './matches/matches.controller';
 import { CrosswordService } from './crossword/crossword.service';
 import { CrosswordController } from './crossword/crossword.controller';
 import { CrosswordGateway } from './crossword/crossword.gateway';
+import { WordChainGateway } from './games/word-chain.gateway';
 import { HealthController } from './health.controller';
 
 function buildTypeOrmConfig() {
@@ -94,6 +95,7 @@ function buildTypeOrmConfig() {
     MatchesGateway,
     CrosswordService,
     CrosswordGateway,
+    WordChainGateway,
   ],
 })
 export class AppModule {}

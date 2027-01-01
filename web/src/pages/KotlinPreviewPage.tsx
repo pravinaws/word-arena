@@ -48,6 +48,7 @@ import { LevelChainGrid } from '../components/LevelChainGrid';
 import { RazorpayCheckoutModal, RazorpayOrderData } from '../components/RazorpayCheckoutModal';
 import { NoPlayChanceModal } from '../components/NoPlayChanceModal';
 import { CrosswordLetterBank } from '../components/CrosswordLetterBank';
+import { WordChainArena } from '../components/WordChainArena';
 
 type MobileTab = 'home' | 'arena' | 'puzzle' | 'ranks' | 'wallet' | 'settings';
 
@@ -3083,99 +3084,12 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                       </div>
                     )}
 
-                    {/* 4. FULL-SCREEN CENTER-ALIGNED WORD CHAIN */}
+                    {/* 4. FULL-SCREEN 1v1 & SOLO TOPIC WORD CHAIN */}
                     {androidGameMode === 'chain' && (
-                      <div
-                        style={{
-                          position: fullScreenMobile ? 'fixed' : 'absolute',
-                          inset: 0,
-                          zIndex: 75,
-                          background: 'radial-gradient(circle at 50% 15%, rgba(54,229,255,0.2), rgba(37,99,235,0.18) 48%, #090B1A 88%)',
-                          padding: fullScreenMobile ? 'calc(16px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px))' : '16px',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          justifyContent: 'space-between',
-                          gap: 14,
-                          overflowY: 'auto',
-                        }}
-                      >
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', gap: 10, paddingBottom: 8, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                            <button type="button" className="btn-ghost" style={{ padding: '6px 9px', fontSize: '0.74rem', flexShrink: 0 }} onClick={() => setAndroidGameMode('catalog')}>
-                              <ArrowLeft size={14} />
-                            </button>
-                            <div style={{ minWidth: 0, lineHeight: 1.2 }}>
-                              <div className="font-display text-cyan" style={{ fontSize: '0.84rem' }}>🔗 WORD CHAIN</div>
-                              <div className="text-muted" style={{ fontSize: '0.64rem' }}>@{user.username} • Chain {chainWords.length}</div>
-                            </div>
-                          </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
-                            <span className="font-display text-gold" style={{ fontSize: '0.74rem' }}>🪙 {user.coinBalance.toLocaleString()}</span>
-                            <span className="text-green" style={{ fontSize: '0.62rem', fontWeight: 800 }}>CHAIN {chainWords.length}</span>
-                          </div>
-                        </div>
-
-                        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, textAlign: 'center' }}>
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
-                            {chainWords.slice(-6).map((w, i) => (
-                              <span key={i} className="badge-pill" style={{ background: 'rgba(54,229,255,0.16)', color: '#fff', fontSize: '0.82rem', padding: '5px 12px' }}>
-                                {w.slice(0, -1)}<strong className="text-gold">{w.slice(-1)}</strong>
-                              </span>
-                            ))}
-                          </div>
-
-                          <div>
-                            <div className="text-muted" style={{ fontSize: '0.72rem', marginBottom: 6 }}>NEXT WORD STARTS WITH</div>
-                            <div
-                              className="font-display text-gold"
-                              style={{
-                                display: 'inline-flex',
-                                width: 64,
-                                height: 64,
-                                borderRadius: 16,
-                                background: 'rgba(255,202,87,0.15)',
-                                border: '2px solid var(--neon-gold)',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontSize: '2rem',
-                              }}
-                            >
-                              {chainWords[chainWords.length - 1].slice(-1)}
-                            </div>
-                          </div>
-
-                          <form
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              const w = chainInput.trim().toUpperCase();
-                              const reqChar = chainWords[chainWords.length - 1].slice(-1);
-                              if (w.length >= 3 && w.startsWith(reqChar) && !chainWords.includes(w)) {
-                                soundEngine.correct();
-                                setChainWords((p) => [...p, w]);
-                                setChainInput('');
-                                setStatus(`Chained ${w}! Next starts with "${w.slice(-1)}"`);
-                              } else {
-                                soundEngine.wrong();
-                                setStatus(`Word must start with "${reqChar}" (min 3 letters)`);
-                              }
-                            }}
-                            style={{ display: 'flex', gap: 8, width: '100%', maxWidth: 340 }}
-                          >
-                            <input
-                              className="neon-input"
-                              style={{ padding: '11px 12px', fontSize: '0.92rem', textAlign: 'center', fontWeight: 700 }}
-                              placeholder={`Starts with ${chainWords[chainWords.length - 1].slice(-1)}...`}
-                              value={chainInput}
-                              onChange={(e) => setChainInput(e.target.value.toUpperCase())}
-                            />
-                            <button type="submit" className="btn-neon btn-gold" style={{ padding: '0 16px', fontSize: '0.82rem' }}>Go →</button>
-                          </form>
-                        </div>
-
-                        <div className="text-muted" style={{ textAlign: 'center', fontSize: '0.72rem' }}>
-                          {status}
-                        </div>
-                      </div>
+                      <WordChainArena
+                        fullScreenFixed={fullScreenMobile}
+                        onBack={() => setAndroidGameMode('catalog')}
+                      />
                     )}
 
                     {/* 5. FULL-SCREEN CENTER-ALIGNED MISSING LETTER */}

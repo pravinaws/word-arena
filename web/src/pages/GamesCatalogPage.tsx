@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Clock, Info, Play, Trophy, Users } from 'lucide-react';
 import { soundEngine } from '../lib/sound';
+import { WordChainArena } from '../components/WordChainArena';
 
 interface GameCardSpec {
   id: string;
@@ -219,81 +220,9 @@ export function GamesCatalogPage({ onNavigate }: { onNavigate: (tab: string) => 
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-      {/* FULL-SCREEN CENTER-ALIGNED WORD CHAIN ARENA */}
+      {/* FULL-SCREEN 1v1 & SOLO TOPIC WORD CHAIN ARENA */}
       {miniMode === 'chain' && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 80,
-            background: 'radial-gradient(circle at 50% 20%, rgba(54,229,255,0.2), rgba(119,59,255,0.16) 45%, #070916 85%)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            padding: '20px 24px 28px',
-            overflowY: 'auto',
-          }}
-        >
-          <div style={{ maxWidth: 760, width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <button type="button" className="btn-ghost" onClick={() => setMiniMode('none')}>
-              <ArrowLeft size={15} /> Exit Arena
-            </button>
-            <div className="font-display text-cyan" style={{ fontSize: '1.15rem' }}>🔗 WORD CHAIN ARENA</div>
-            <span className="badge-pill" style={{ background: 'rgba(41,230,140,0.18)', color: 'var(--neon-green)', border: '1px solid rgba(41,230,140,0.4)' }}>
-              CHAIN: {chainWords.length}
-            </span>
-          </div>
-
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 0' }}>
-            <div className="neon-card pulse-glow" style={{ padding: '32px 28px', maxWidth: 660, width: '100%', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 18 }}>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-                {chainWords.slice(-8).map((w, i) => (
-                  <span key={i} className="badge-pill" style={{ background: 'rgba(54,229,255,0.14)', color: '#fff', fontSize: '0.88rem', padding: '6px 14px' }}>
-                    {w.slice(0, -1)}<strong className="text-gold">{w.slice(-1)}</strong>
-                  </span>
-                ))}
-              </div>
-              <div>
-                <div className="text-muted" style={{ fontSize: '0.85rem', marginBottom: 6 }}>NEXT WORD MUST START WITH</div>
-                <div
-                  className="font-display text-gold"
-                  style={{
-                    display: 'inline-flex',
-                    width: 68,
-                    height: 68,
-                    borderRadius: 18,
-                    background: 'rgba(255,202,87,0.15)',
-                    border: '2px solid var(--neon-gold)',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '2.2rem',
-                    boxShadow: '0 0 28px rgba(255,202,87,0.35)',
-                  }}
-                >
-                  {requiredLetter}
-                </div>
-              </div>
-              <form onSubmit={submitChainWord} style={{ display: 'flex', gap: 10 }}>
-                <input
-                  className="neon-input"
-                  style={{ fontSize: '1.05rem', textAlign: 'center', fontWeight: 700, letterSpacing: '0.08em' }}
-                  placeholder={`Type word starting with ${requiredLetter}...`}
-                  value={chainInput}
-                  onChange={(e) => setChainInput(e.target.value.toUpperCase())}
-                  autoFocus
-                />
-                <button type="submit" className="btn-neon btn-gold shimmer-btn" style={{ padding: '0 24px' }}>
-                  Chain →
-                </button>
-              </form>
-              {chainMsg && <div className="text-cyan" style={{ fontWeight: 700, fontSize: '0.9rem' }}>{chainMsg}</div>}
-            </div>
-          </div>
-
-          <div style={{ textAlign: 'center' }} className="text-muted">
-            Score +100 pts per chained word • No duplicate words allowed
-          </div>
-        </div>
+        <WordChainArena fullScreenFixed onBack={() => setMiniMode('none')} />
       )}
 
       {/* FULL-SCREEN CENTER-ALIGNED MISSING LETTER ARENA */}
