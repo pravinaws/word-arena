@@ -352,20 +352,27 @@ export function generateAutomaticCrossword(
 /**
  * Strips all solution letters & hidden clue explanations before sending to clients.
  * - Adds anagramHint (scrambled letters) for challenge mode support.
- * - For harder games / big words (length >= 6 or level >= 50), pre-fills 1 random character on the board!
+ * - Pre-fills starter anchor letters right inside the crossword boxes scaled by word length
+ *   so players can guess every word cleanly:
+ *   3-4 letters -> 1 letter | 5-6 letters -> 1-2 letters | 7-9 letters -> 2 letters | 10+ -> 3 letters.
  */
 export function toClientCrosswordBoard(puzzleId: string, board: GeneratedCrossword) {
   const rng = mulberry32(board.levelNumber * 4099 + puzzleId.charCodeAt(0) * 131);
   const prefilledCells: Record<string, string> = {};
 
   for (const w of board.words) {
-    if (w.length >= 6 || board.levelNumber >= 50) {
-      const wordCells = board.cells.filter((c) => c.wordIds.includes(w.id));
-      const nonInter = wordCells.filter((c) => !c.isIntersection);
-      const pickPool = nonInter.length > 0 ? nonInter : wordCells;
-      if (pickPool.length > 0) {
-        const chosen = pickPool[Math.floor(rng() * pickPool.length)];
-        prefilledCells[`${chosen.row},${chosen.col}`] = chosen.letter;
+    const prefillCount = w.length >= 10 ? 3 : w.length >= 6 ? 2 : 1;
+    const wordCells = board.cells.filter((c) => c.wordIds.includes(w.id));
+    const nonInter = wordCells.filter((c) => !c.isIntersection);
+    const pickPool = shuffleWithRng(nonInter.length >= prefillCount ? nonInter : wordCells, rng);
+
+    let added = 0;
+    for (const chosen of pickPool) {
+      if (added >= prefillCount) break;
+      const ck = `${chosen.row},${chosen.col}`;
+      if (!prefilledCells[ck]) {
+        prefilledCells[ck] = chosen.letter;
+        added++;
       }
     }
   }
