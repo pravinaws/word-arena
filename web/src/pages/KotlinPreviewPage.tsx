@@ -1342,6 +1342,46 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                     >
                       {authMode === 'login' ? 'Register New Player Account' : 'Back to Sign In'}
                     </button>
+
+                    {/* Centered Android APK Download Icon at Bottom of Login Page */}
+                    <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>
+                      <a
+                        href="/downloads/zypword-android.apk"
+                        download="ZypWord-Android.apk"
+                        title="Download ZypWord Android APK"
+                        onClick={() => soundEngine.click()}
+                        style={{
+                          display: 'inline-flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: 4,
+                          textDecoration: 'none',
+                          color: '#3DDC84',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: 44,
+                            height: 44,
+                            borderRadius: 14,
+                            background: 'rgba(61, 220, 132, 0.14)',
+                            border: '1.5px solid rgba(61, 220, 132, 0.55)',
+                            boxShadow: '0 0 16px rgba(61, 220, 132, 0.25)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <svg width="24" height="24" viewBox="0 0 24 24" fill="#3DDC84">
+                            <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85a.637.637 0 0 0-.83.22l-1.88 3.24a11.463 11.463 0 0 0-8.94 0L5.65 5.67a.643.643 0 0 0-.87-.2c-.28.18-.37.54-.22.83L6.4 9.48A10.78 10.78 0 0 0 1 18h22a10.78 10.78 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z" />
+                          </svg>
+                        </div>
+                        <span style={{ fontSize: '0.66rem', fontWeight: 800, letterSpacing: '0.04em' }}>
+                          Download Android APK
+                        </span>
+                      </a>
+                    </div>
                   </div>
                 </>
               )}
