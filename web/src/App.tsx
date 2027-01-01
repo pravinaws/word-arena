@@ -9,6 +9,7 @@ import {
   LayoutGrid,
   LogOut,
   Music,
+  Settings,
   Shield,
   Smartphone,
   Sparkles,
@@ -29,6 +30,7 @@ import { RewardsReferral } from './pages/RewardsReferral';
 import { LeaderboardPage } from './pages/LeaderboardPage';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { KotlinPreviewPage } from './pages/KotlinPreviewPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { CurrencyPopup } from './components/CurrencyPopup';
 import { soundEngine } from './lib/sound';
 
@@ -42,9 +44,16 @@ function ArenaAppShell() {
     return window.innerWidth <= 860 || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   });
   const [tab, setTab] = useState(initialPreview ? 'kotlin' : 'home');
-  const [sfx, setSfx] = useState(true);
-  const [music, setMusic] = useState(false);
+  const [sfx, setSfx] = useState(() => soundEngine.isSfxEnabled());
+  const [music, setMusic] = useState(() => soundEngine.isMusicEnabled());
   const [currencyPopup, setCurrencyPopup] = useState<'coins' | 'gems' | null>(null);
+
+  useEffect(() => {
+    return soundEngine.subscribe(() => {
+      setSfx(soundEngine.isSfxEnabled());
+      setMusic(soundEngine.isMusicEnabled());
+    });
+  }, []);
 
   useEffect(() => {
     const onResize = () => {
@@ -125,6 +134,7 @@ function ArenaAppShell() {
     { id: 'rewards', label: 'Wallet', icon: Gift },
     { id: 'crossword', label: 'Crossword', icon: Sparkles },
     { id: 'leaderboard', label: 'Ranks', icon: Trophy },
+    { id: 'settings', label: 'Settings', icon: Settings },
     { id: 'kotlin', label: 'Android UI', icon: Smartphone },
   ];
   if (user.role === 'admin' || user.role === 'moderator') {
@@ -275,6 +285,7 @@ function ArenaAppShell() {
         {tab === 'puzzle' && <PuzzleGame />}
         {tab === 'leaderboard' && <LeaderboardPage />}
         {tab === 'rewards' && <RewardsReferral />}
+        {tab === 'settings' && <SettingsPage onNavigate={setTab} />}
         {tab === 'kotlin' && <KotlinPreviewPage />}
         {tab === 'admin' && <AdminDashboard />}
       </main>

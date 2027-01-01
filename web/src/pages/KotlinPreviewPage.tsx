@@ -5,14 +5,19 @@ import {
   Bell,
   Check,
   CheckCircle2,
+  ChevronRight,
   Code2,
   Coins,
   Copy,
   Crown,
   Eye,
   EyeOff,
+  FileText,
   Gem,
+  HelpCircle,
+  History,
   LogOut,
+  MapPin,
   Music,
   Play,
   PlusCircle,
@@ -22,6 +27,7 @@ import {
   Settings,
   Share2,
   ShieldCheck,
+  Sliders,
   Smartphone,
   Sparkles,
   Trophy,
@@ -191,9 +197,24 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
 
   // Settings state
   const [displayName, setDisplayName] = useState('');
-  const [sfx, setSfx] = useState(soundEngine.isSfxEnabled());
-  const [music, setMusic] = useState(soundEngine.isMusicEnabled());
+  const [sfx, setSfx] = useState(() => soundEngine.isSfxEnabled());
+  const [music, setMusic] = useState(() => soundEngine.isMusicEnabled());
+  const [musicVol, setMusicVol] = useState(() => Math.round(soundEngine.getMusicVolume() * 100));
+  const [sfxVol, setSfxVol] = useState(() => Math.round(soundEngine.getSfxVolume() * 100));
   const [copied, setCopied] = useState(false);
+  const [settingsView, setSettingsView] = useState<
+    'menu' | 'profile' | 'audio' | 'transactions' | 'location' | 'permissions' | 'terms' | 'privacy'
+  >('menu');
+  const [settingsTxFilter, setSettingsTxFilter] = useState<'all' | 'added' | 'rewards' | 'spent'>('all');
+
+  useEffect(() => {
+    return soundEngine.subscribe(() => {
+      setSfx(soundEngine.isSfxEnabled());
+      setMusic(soundEngine.isMusicEnabled());
+      setMusicVol(Math.round(soundEngine.getMusicVolume() * 100));
+      setSfxVol(Math.round(soundEngine.getSfxVolume() * 100));
+    });
+  }, []);
 
   // Run 3-second splash with live character swapping + loading bar
   useEffect(() => {
@@ -3429,134 +3450,575 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                   </>
                 )}
 
-                {/* TAB 4: PLAYER SETTINGS, MOBILE CONFIG & PERMISSIONS */}
+                {/* TAB 4: GAMING-STANDARD SETTINGS MENU LIST */}
                 {tab === 'settings' && (
                   <>
-                    <form
-                      onSubmit={handleSaveSettings}
-                      style={{
-                        background: '#121A36',
-                        borderRadius: 16,
-                        padding: 14,
-                        border: '1px solid rgba(0,245,255,0.3)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 10,
-                      }}
-                    >
-                      <div className="font-display text-cyan" style={{ fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <User size={15} /> Player Profile
-                      </div>
-                      <input
-                        id="android-display-name"
-                        name="displayName"
-                        className="neon-input"
-                        value={displayName}
-                        onChange={(e) => setDisplayName(e.target.value)}
-                        required
-                      />
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <button
-                          type="button"
-                          className={sfx ? 'btn-neon' : 'btn-ghost'}
-                          style={{ flex: 1, padding: '7px', fontSize: '0.74rem' }}
+                    {settingsView === 'menu' ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {/* Top Profile Summary Card */}
+                        <div
                           onClick={() => {
-                            const next = !sfx;
-                            setSfx(next);
-                            soundEngine.setSfxEnabled(next);
+                            soundEngine.click();
+                            setSettingsView('profile');
+                          }}
+                          style={{
+                            background: 'linear-gradient(135deg, rgba(54,229,255,0.14), rgba(119,59,255,0.22))',
+                            border: '1px solid rgba(54,229,255,0.35)',
+                            borderRadius: 16,
+                            padding: 13,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 11,
+                            cursor: 'pointer',
                           }}
                         >
-                          {sfx ? <Volume2 size={13} /> : <VolumeX size={13} />} SFX {sfx ? 'ON' : 'OFF'}
-                        </button>
-                        <button
-                          type="button"
-                          className={music ? 'btn-neon btn-magenta' : 'btn-ghost'}
-                          style={{ flex: 1, padding: '7px', fontSize: '0.74rem' }}
-                          onClick={() => setMusic(soundEngine.toggleMusic())}
-                        >
-                          <Music size={13} /> Music {music ? 'ON' : 'OFF'}
-                        </button>
-                      </div>
-                      <button type="submit" className="btn-neon" disabled={busy}>Save Settings</button>
-                    </form>
-
-                    {/* Mobile Configuration & Runtime Permissions */}
-                    <div style={{ background: '#121A36', borderRadius: 16, padding: 14, border: '1px solid rgba(34,243,163,0.3)' }}>
-                      <div className="font-display text-green" style={{ fontSize: '0.8rem', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <ShieldCheck size={15} /> Mobile Permissions &amp; Device Config
-                      </div>
-                      <div className="text-muted" style={{ fontSize: '0.72rem', marginBottom: 10, lineHeight: 1.5 }}>
-                        Device: <strong>Pixel 8 Pro • Android 15 (API 35)</strong>
-                        <br />
-                        Network: <strong className="text-green">5G / Online</strong> • Channels: <strong>3 Active</strong>
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                        {(
-                          [
-                            ['notifications', 'POST_NOTIFICATIONS (Android 13+)'],
-                            ['vibration', 'VIBRATE (Tile Haptics)'],
-                            ['audio', 'AUDIO_FOCUS (Music & SFX)'],
-                            ['networkSync', 'ACCESS_NETWORK_STATE (Live Arena)'],
-                          ] as const
-                        ).map(([key, label]) => (
-                          <label
-                            key={key}
+                          <div
                             style={{
+                              width: 44,
+                              height: 44,
+                              borderRadius: 13,
+                              background: 'linear-gradient(135deg, #36E5FF, #773BFF)',
+                              border: '2px solid #FFCA57',
                               display: 'flex',
-                              justifyContent: 'space-between',
                               alignItems: 'center',
-                              fontSize: '0.72rem',
-                              padding: '6px 8px',
-                              borderRadius: 8,
-                              background: 'rgba(6,10,24,0.65)',
-                              cursor: 'pointer',
+                              justifyContent: 'center',
+                              fontWeight: 900,
+                              fontSize: '1.1rem',
+                              color: '#090B1A',
+                              flexShrink: 0,
                             }}
                           >
-                            <span>{label}</span>
-                            <input
-                              type="checkbox"
-                              checked={permissions[key]}
-                              onChange={(e) =>
-                                setPermissions((prev) => ({ ...prev, [key]: e.target.checked }))
-                              }
-                            />
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Referral Code */}
-                    <div style={{ background: '#121A36', borderRadius: 16, padding: 12 }}>
-                      <div className="text-muted" style={{ fontSize: '0.72rem', marginBottom: 6 }}>
-                        Referral Code (+25 Coins / friend)
-                      </div>
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <div className="neon-input font-display text-cyan" style={{ flex: 1, textAlign: 'center', fontSize: '0.84rem' }}>
-                          {user.referralCode}
+                            {user.displayName.slice(0, 1).toUpperCase()}
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div className="font-display" style={{ fontSize: '0.92rem', fontWeight: 800, color: '#F2F6FF' }}>
+                              {user.displayName}
+                            </div>
+                            <div className="text-muted" style={{ fontSize: '0.7rem' }}>
+                              @{user.username} • Level {user.level} • 🏆 {user.trophies ?? 0}
+                            </div>
+                            <div className="text-cyan" style={{ fontSize: '0.66rem', marginTop: 2 }}>
+                              ID: WRA-{user.id.slice(0, 6).toUpperCase()} • {rankState}, IN
+                            </div>
+                          </div>
+                          <ChevronRight size={16} className="text-cyan" />
                         </div>
-                        <button
-                          className="btn-ghost"
+
+                        {/* Live Wallet Balance Quick Strip */}
+                        <div
                           onClick={() => {
-                            navigator.clipboard?.writeText(user.referralCode);
-                            setCopied(true);
-                            setTimeout(() => setCopied(false), 1500);
+                            soundEngine.click();
+                            setTab('wallet');
+                          }}
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(3, 1fr)',
+                            gap: 7,
+                            cursor: 'pointer',
                           }}
                         >
-                          {copied ? <Check size={14} /> : <Copy size={14} />}
-                        </button>
-                      </div>
-                    </div>
+                          <div style={{ background: 'rgba(255,202,87,0.12)', border: '1px solid rgba(255,202,87,0.32)', borderRadius: 12, padding: '8px 6px', textAlign: 'center' }}>
+                            <div className="text-muted" style={{ fontSize: '0.62rem' }}>COINS</div>
+                            <div className="font-display text-gold" style={{ fontSize: '0.84rem', fontWeight: 800 }}>{user.coinBalance.toLocaleString()}</div>
+                          </div>
+                          <div style={{ background: 'rgba(54,229,255,0.12)', border: '1px solid rgba(54,229,255,0.32)', borderRadius: 12, padding: '8px 6px', textAlign: 'center' }}>
+                            <div className="text-muted" style={{ fontSize: '0.62rem' }}>GEMS</div>
+                            <div className="font-display text-cyan" style={{ fontSize: '0.84rem', fontWeight: 800 }}>{(user.gemBalance ?? 50).toLocaleString()}</div>
+                          </div>
+                          <div style={{ background: 'rgba(41,230,140,0.12)', border: '1px solid rgba(41,230,140,0.32)', borderRadius: 12, padding: '8px 6px', textAlign: 'center' }}>
+                            <div className="text-muted" style={{ fontSize: '0.62rem' }}>LIVES</div>
+                            <div className="font-display text-green" style={{ fontSize: '0.84rem', fontWeight: 800 }}>{user.playChances ?? 5}</div>
+                          </div>
+                        </div>
 
-                    <button
-                      className="btn-ghost"
-                      style={{ borderColor: 'rgba(255,46,151,0.5)', color: '#ff8ec7' }}
-                      onClick={() => {
-                        logout();
-                        setRoomCode('');
-                      }}
-                    >
-                      <LogOut size={15} /> Sign Out of Android App
-                    </button>
+                        {/* Grouped Gaming-Standard Settings List */}
+                        {[
+                          {
+                            group: 'ACCOUNT & RANKINGS',
+                            items: [
+                              {
+                                label: 'Profile & Referral',
+                                sub: `Edit name • Code: ${user.referralCode}`,
+                                icon: User,
+                                color: '#36E5FF',
+                                onClick: () => setSettingsView('profile'),
+                              },
+                              {
+                                label: 'Leaderboard',
+                                sub: `All-India & ${rankState} Rankings`,
+                                icon: Trophy,
+                                color: '#FFCA57',
+                                onClick: () => setTab('ranks'),
+                              },
+                            ],
+                          },
+                          {
+                            group: 'WALLET & TRANSACTIONS',
+                            items: [
+                              {
+                                label: 'Wallet Balance',
+                                sub: `${user.coinBalance.toLocaleString()} C (₹${(user.coinBalance / 10).toFixed(1)}) • Add / Withdraw`,
+                                icon: Wallet,
+                                color: '#29E68C',
+                                onClick: () => setTab('wallet'),
+                              },
+                              {
+                                label: 'Added Transactions',
+                                sub: `${txs.length} deposits, rewards & match entries`,
+                                icon: History,
+                                color: '#36E5FF',
+                                badge: String(txs.length),
+                                onClick: () => setSettingsView('transactions'),
+                              },
+                            ],
+                          },
+                          {
+                            group: 'GAME & DEVICE SETTINGS',
+                            items: [
+                              {
+                                label: 'Music & Sound Settings',
+                                sub: `Music ${music ? 'ON (Default)' : 'OFF'} • SFX ${sfx ? 'ON' : 'OFF'}`,
+                                icon: Sliders,
+                                color: '#C084FC',
+                                badge: music ? 'ON' : 'OFF',
+                                onClick: () => setSettingsView('audio'),
+                              },
+                              {
+                                label: 'Location & Region',
+                                sub: `${rankState}, India (State Leaderboard)`,
+                                icon: MapPin,
+                                color: '#36E5FF',
+                                onClick: () => setSettingsView('location'),
+                              },
+                              {
+                                label: 'Device Permissions',
+                                sub: 'Notifications, Vibration & Network Sync',
+                                icon: ShieldCheck,
+                                color: '#29E68C',
+                                onClick: () => setSettingsView('permissions'),
+                              },
+                            ],
+                          },
+                          {
+                            group: 'LEGAL & SUPPORT',
+                            items: [
+                              {
+                                label: 'Terms & Conditions',
+                                sub: 'Fair Play, Lobby Refunds & Wallet Rules',
+                                icon: FileText,
+                                color: '#98A7CD',
+                                onClick: () => setSettingsView('terms'),
+                              },
+                              {
+                                label: 'Privacy Policy & Help',
+                                sub: 'play@zypword.com • ZypWord v2.7.0',
+                                icon: HelpCircle,
+                                color: '#98A7CD',
+                                onClick: () => setSettingsView('privacy'),
+                              },
+                            ],
+                          },
+                        ].map((section) => (
+                          <div key={section.group} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                            <div style={{ fontSize: '0.62rem', fontWeight: 800, letterSpacing: '0.12em', color: '#7c8db5', paddingLeft: 4 }}>
+                              {section.group}
+                            </div>
+                            <div style={{ background: '#121A36', borderRadius: 14, border: '1px solid rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                              {section.items.map((item, idx) => {
+                                const Icon = item.icon;
+                                return (
+                                  <button
+                                    key={item.label}
+                                    type="button"
+                                    onClick={() => {
+                                      soundEngine.click();
+                                      item.onClick();
+                                    }}
+                                    style={{
+                                      width: '100%',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: 10,
+                                      padding: '10px 12px',
+                                      background: 'transparent',
+                                      border: 'none',
+                                      borderTop: idx > 0 ? '1px solid rgba(255,255,255,0.06)' : 'none',
+                                      color: '#F2F6FF',
+                                      textAlign: 'left',
+                                      cursor: 'pointer',
+                                    }}
+                                  >
+                                    <div
+                                      style={{
+                                        width: 30,
+                                        height: 30,
+                                        borderRadius: 9,
+                                        background: 'rgba(9,11,26,0.75)',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        color: item.color,
+                                        flexShrink: 0,
+                                      }}
+                                    >
+                                      <Icon size={15} />
+                                    </div>
+                                    <div style={{ flex: 1, minWidth: 0 }}>
+                                      <div style={{ fontSize: '0.8rem', fontWeight: 700 }}>{item.label}</div>
+                                      <div className="text-muted" style={{ fontSize: '0.67rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                        {item.sub}
+                                      </div>
+                                    </div>
+                                    {'badge' in item && item.badge && (
+                                      <span className="badge badge-cyan" style={{ fontSize: '0.6rem', padding: '2px 6px' }}>{item.badge}</span>
+                                    )}
+                                    <ChevronRight size={14} className="text-muted" />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+
+                        {/* Quick Music Toggle Pill + Sign Out */}
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            className={music ? 'btn-neon btn-magenta' : 'btn-ghost'}
+                            style={{ flex: 1, fontSize: '0.76rem' }}
+                            onClick={() => soundEngine.setMusicEnabled(!music)}
+                          >
+                            <Music size={14} /> Music {music ? 'ON' : 'OFF'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            style={{ flex: 1, borderColor: 'rgba(255,46,151,0.5)', color: '#ff8ec7', fontSize: '0.76rem' }}
+                            onClick={() => {
+                              logout();
+                              setRoomCode('');
+                            }}
+                          >
+                            <LogOut size={14} /> Sign Out
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        <button
+                          type="button"
+                          className="btn-ghost"
+                          style={{ alignSelf: 'flex-start', padding: '5px 10px', fontSize: '0.74rem' }}
+                          onClick={() => {
+                            soundEngine.click();
+                            setSettingsView('menu');
+                          }}
+                        >
+                          <ArrowLeft size={13} /> Back to Settings
+                        </button>
+
+                        {settingsView === 'profile' && (
+                          <>
+                            <form
+                              onSubmit={handleSaveSettings}
+                              style={{
+                                background: '#121A36',
+                                borderRadius: 16,
+                                padding: 14,
+                                border: '1px solid rgba(0,245,255,0.3)',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 10,
+                              }}
+                            >
+                              <div className="font-display text-cyan" style={{ fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <User size={15} /> Edit Player Profile
+                              </div>
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                                <div style={{ background: 'rgba(6,10,24,0.65)', padding: 8, borderRadius: 10 }}>
+                                  <div className="text-muted" style={{ fontSize: '0.64rem' }}>Player ID</div>
+                                  <div className="font-display text-cyan" style={{ fontSize: '0.78rem' }}>WRA-{user.id.slice(0, 6).toUpperCase()}</div>
+                                </div>
+                                <div style={{ background: 'rgba(6,10,24,0.65)', padding: 8, borderRadius: 10 }}>
+                                  <div className="text-muted" style={{ fontSize: '0.64rem' }}>Level &amp; Trophies</div>
+                                  <div className="font-display text-gold" style={{ fontSize: '0.78rem' }}>LVL {user.level} • 🏆 {user.trophies ?? 0}</div>
+                                </div>
+                              </div>
+                              <input
+                                id="android-display-name"
+                                name="displayName"
+                                className="neon-input"
+                                value={displayName}
+                                onChange={(e) => setDisplayName(e.target.value)}
+                                required
+                              />
+                              <button type="submit" className="btn-neon" disabled={busy}>Save Profile</button>
+                            </form>
+
+                            <div style={{ background: '#121A36', borderRadius: 16, padding: 12 }}>
+                              <div className="text-muted" style={{ fontSize: '0.72rem', marginBottom: 6 }}>
+                                Referral Code (+25 Coins / friend)
+                              </div>
+                              <div style={{ display: 'flex', gap: 8 }}>
+                                <div className="neon-input font-display text-cyan" style={{ flex: 1, textAlign: 'center', fontSize: '0.84rem' }}>
+                                  {user.referralCode}
+                                </div>
+                                <button
+                                  type="button"
+                                  className="btn-ghost"
+                                  onClick={() => {
+                                    navigator.clipboard?.writeText(user.referralCode);
+                                    setCopied(true);
+                                    setTimeout(() => setCopied(false), 1500);
+                                  }}
+                                >
+                                  {copied ? <Check size={14} /> : <Copy size={14} />}
+                                </button>
+                              </div>
+                            </div>
+                          </>
+                        )}
+
+                        {settingsView === 'audio' && (
+                          <div style={{ background: '#121A36', borderRadius: 16, padding: 14, border: '1px solid rgba(119,59,255,0.35)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                            <div className="font-display text-cyan" style={{ fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <Sliders size={15} /> Music &amp; Sound Settings
+                            </div>
+                            <div style={{ fontSize: '0.7rem', color: '#98A7CD' }}>
+                              Background music auto-starts ON when the game opens. Turn it OFF manually anytime.
+                            </div>
+                            <div style={{ display: 'flex', gap: 8 }}>
+                              <button
+                                type="button"
+                                className={music ? 'btn-neon btn-magenta' : 'btn-ghost'}
+                                style={{ flex: 1, padding: '8px', fontSize: '0.76rem' }}
+                                onClick={() => soundEngine.setMusicEnabled(!music)}
+                              >
+                                <Music size={13} /> Music {music ? 'ON' : 'OFF'}
+                              </button>
+                              <button
+                                type="button"
+                                className={sfx ? 'btn-neon' : 'btn-ghost'}
+                                style={{ flex: 1, padding: '8px', fontSize: '0.76rem' }}
+                                onClick={() => soundEngine.setSfxEnabled(!sfx)}
+                              >
+                                {sfx ? <Volume2 size={13} /> : <VolumeX size={13} />} SFX {sfx ? 'ON' : 'OFF'}
+                              </button>
+                            </div>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.72rem' }}>
+                              <span className="text-muted" style={{ width: 68 }}>Music Vol</span>
+                              <input
+                                type="range"
+                                min={0}
+                                max={100}
+                                value={musicVol}
+                                onChange={(e) => soundEngine.setMusicVolume(Number(e.target.value) / 100)}
+                                style={{ flex: 1 }}
+                              />
+                              <span style={{ width: 32, textAlign: 'right' }}>{musicVol}%</span>
+                            </label>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.72rem' }}>
+                              <span className="text-muted" style={{ width: 68 }}>SFX Vol</span>
+                              <input
+                                type="range"
+                                min={0}
+                                max={100}
+                                value={sfxVol}
+                                onChange={(e) => soundEngine.setSfxVolume(Number(e.target.value) / 100)}
+                                style={{ flex: 1 }}
+                              />
+                              <span style={{ width: 32, textAlign: 'right' }}>{sfxVol}%</span>
+                            </label>
+                          </div>
+                        )}
+
+                        {settingsView === 'transactions' && (
+                          <div style={{ background: '#121A36', borderRadius: 16, padding: 13, border: '1px solid rgba(54,229,255,0.28)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                            <div className="font-display text-cyan" style={{ fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <History size={15} /> Added Transactions &amp; History
+                            </div>
+                            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                              {(
+                                [
+                                  ['all', 'All'],
+                                  ['added', 'Added'],
+                                  ['rewards', 'Winnings'],
+                                  ['spent', 'Spent'],
+                                ] as const
+                              ).map(([k, lbl]) => (
+                                <button
+                                  key={k}
+                                  type="button"
+                                  className={settingsTxFilter === k ? 'btn-neon' : 'btn-ghost'}
+                                  style={{ padding: '4px 9px', fontSize: '0.68rem' }}
+                                  onClick={() => setSettingsTxFilter(k)}
+                                >
+                                  {lbl}
+                                </button>
+                              ))}
+                            </div>
+                            {(() => {
+                              const list = txs.filter((t: any) => {
+                                const amt = Number(t.amount ?? 0);
+                                const tp = String(t.type || t.category || '').toLowerCase();
+                                if (settingsTxFilter === 'added') return amt > 0 && (tp.includes('purchase') || tp.includes('razorpay') || tp.includes('deposit') || tp.includes('topup') || tp.includes('gem'));
+                                if (settingsTxFilter === 'rewards') return amt > 0 && (tp.includes('win') || tp.includes('reward') || tp.includes('refer') || tp.includes('bonus') || tp.includes('level'));
+                                if (settingsTxFilter === 'spent') return amt < 0 || tp.includes('withdraw') || tp.includes('entry') || tp.includes('fee');
+                                return true;
+                              });
+                              if (list.length === 0) {
+                                return <div className="text-muted" style={{ fontSize: '0.74rem', textAlign: 'center', padding: 14 }}>No transactions in this filter yet.</div>;
+                              }
+                              return (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 320, overflowY: 'auto' }}>
+                                  {list.map((t: any, i: number) => {
+                                    const amt = Number(t.amount ?? 0);
+                                    return (
+                                      <div
+                                        key={t.id || i}
+                                        style={{
+                                          display: 'flex',
+                                          justifyContent: 'space-between',
+                                          alignItems: 'center',
+                                          padding: '8px 10px',
+                                          borderRadius: 10,
+                                          background: 'rgba(6,10,24,0.65)',
+                                        }}
+                                      >
+                                        <div style={{ minWidth: 0, paddingRight: 8 }}>
+                                          <div style={{ fontSize: '0.74rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                            {t.description || t.type || 'Wallet Entry'}
+                                          </div>
+                                          <div className="text-muted" style={{ fontSize: '0.62rem' }}>
+                                            {t.createdAt ? new Date(t.createdAt).toLocaleString() : 'Recent'}
+                                          </div>
+                                        </div>
+                                        <div className={amt >= 0 ? 'text-green font-display' : 'text-magenta font-display'} style={{ fontSize: '0.76rem', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                                          {amt >= 0 ? '+' : ''}{amt.toLocaleString()} {t.currency === 'GEMS' ? 'G' : 'C'}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        )}
+
+                        {settingsView === 'location' && (
+                          <div style={{ background: '#121A36', borderRadius: 16, padding: 14, border: '1px solid rgba(54,229,255,0.3)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                            <div className="font-display text-cyan" style={{ fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <MapPin size={15} /> Location &amp; State Region
+                            </div>
+                            <div className="text-muted" style={{ fontSize: '0.72rem' }}>
+                              Your state determines your India State-Level Leaderboard ranking.
+                            </div>
+                            <input className="neon-input" value="India (IN)" readOnly />
+                            <select
+                              className="neon-input"
+                              value={rankState}
+                              onChange={async (e) => {
+                                const st = e.target.value;
+                                setRankState(st);
+                                try {
+                                  await apiRequest('/leaderboard/my-state', {
+                                    method: 'PATCH',
+                                    body: JSON.stringify({ stateName: st }),
+                                  });
+                                  pushAndroidNotification('Rewards', 'Location Updated', `State Leaderboard set to ${st}, India.`);
+                                } catch {
+                                  // ignore
+                                }
+                              }}
+                            >
+                              {[
+                                'Andhra Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Delhi', 'Goa',
+                                'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka',
+                                'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Odisha', 'Punjab',
+                                'Rajasthan', 'Tamil Nadu', 'Telangana', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
+                              ].map((st) => (
+                                <option key={st} value={st} style={{ background: '#090B1A', color: '#F2F6FF' }}>
+                                  {st}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+
+                        {settingsView === 'permissions' && (
+                          <div style={{ background: '#121A36', borderRadius: 16, padding: 14, border: '1px solid rgba(34,243,163,0.3)' }}>
+                            <div className="font-display text-green" style={{ fontSize: '0.8rem', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <ShieldCheck size={15} /> Mobile Permissions &amp; Device Config
+                            </div>
+                            <div className="text-muted" style={{ fontSize: '0.72rem', marginBottom: 10, lineHeight: 1.5 }}>
+                              Device: <strong>Android Mobile • API 35</strong>
+                              <br />
+                              Network: <strong className="text-green">5G / Online</strong> • Channels: <strong>3 Active</strong>
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                              {(
+                                [
+                                  ['notifications', 'POST_NOTIFICATIONS (Android 13+)'],
+                                  ['vibration', 'VIBRATE (Tile Haptics)'],
+                                  ['audio', 'AUDIO_FOCUS (Music & SFX)'],
+                                  ['networkSync', 'ACCESS_NETWORK_STATE (Live Arena)'],
+                                ] as const
+                              ).map(([key, label]) => (
+                                <label
+                                  key={key}
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    fontSize: '0.72rem',
+                                    padding: '6px 8px',
+                                    borderRadius: 8,
+                                    background: 'rgba(6,10,24,0.65)',
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  <span>{label}</span>
+                                  <input
+                                    type="checkbox"
+                                    checked={permissions[key]}
+                                    onChange={(e) =>
+                                      setPermissions((prev) => ({ ...prev, [key]: e.target.checked }))
+                                    }
+                                  />
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {settingsView === 'terms' && (
+                          <div style={{ background: '#121A36', borderRadius: 16, padding: 14, border: '1px solid rgba(54,229,255,0.28)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                            <div className="font-display text-cyan" style={{ fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <FileText size={15} /> Terms &amp; Conditions
+                            </div>
+                            <div className="text-muted" style={{ fontSize: '0.72rem', lineHeight: 1.55, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                              <div><strong>1. Fair Play:</strong> ZypWord is a skill-based multiplayer word &amp; crossword game. Bots, scripts, or multi-accounting are prohibited.</div>
+                              <div><strong>2. Lobby Entry &amp; Refunds:</strong> Rooms wait 50s for minimum 3 players. If fewer join, all entry coins are automatically refunded. Leaving an active match forfeits the entry fee.</div>
+                              <div><strong>3. Wallet &amp; Ledger:</strong> All Coins, Gems, XP, and Trophies are verified server-side. Minimum withdrawal and platform margins apply as shown in Wallet.</div>
+                              <div><strong>4. Session Security:</strong> Your mobile session stays securely logged in until you manually tap Sign Out.</div>
+                            </div>
+                          </div>
+                        )}
+
+                        {settingsView === 'privacy' && (
+                          <div style={{ background: '#121A36', borderRadius: 16, padding: 14, border: '1px solid rgba(54,229,255,0.28)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                            <div className="font-display text-cyan" style={{ fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <HelpCircle size={15} /> Privacy Policy &amp; Support
+                            </div>
+                            <div className="text-muted" style={{ fontSize: '0.72rem', lineHeight: 1.55, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                              <div><strong>Data Security:</strong> Account credentials, wallet ledger, and match history are encrypted and never shared with third parties.</div>
+                              <div><strong>Player Support:</strong> Email <strong className="text-cyan">play@zypword.com</strong> for wallet help, bug reports, or account deletion requests.</div>
+                              <div><strong>Version:</strong> ZypWord Arena v2.7.0</div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </>
                 )}
               </div>

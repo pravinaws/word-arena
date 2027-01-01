@@ -1,15 +1,51 @@
+const MUSIC_STORAGE_KEY = 'zypword_music_enabled';
+const SFX_STORAGE_KEY = 'zypword_sfx_enabled';
+const MUSIC_VOL_KEY = 'zypword_music_volume';
+const SFX_VOL_KEY = 'zypword_sfx_volume';
+
+type AudioListener = () => void;
+
 class NeonSoundEngine {
   private ctx: AudioContext | null = null;
   private sfxEnabled = true;
-  private musicEnabled = false;
+  private musicEnabled = true; // Default ON when game opens; user can manually turn OFF
+  private musicVolume = 0.75;
+  private sfxVolume = 0.85;
   private musicInterval: number | null = null;
   private lastSpecialSfxAt = 0;
+  private listeners = new Set<AudioListener>();
 
   constructor() {
     if (typeof window !== 'undefined') {
-      // Unlock mobile Web Audio API on very first touch/tap & play tactile SFX on every button tap
+      // Load saved preferences (default ON unless user explicitly turned OFF)
+      try {
+        const savedMusic = window.localStorage.getItem(MUSIC_STORAGE_KEY);
+        if (savedMusic === 'false') this.musicEnabled = false;
+        const savedSfx = window.localStorage.getItem(SFX_STORAGE_KEY);
+        if (savedSfx === 'false') this.sfxEnabled = false;
+        const savedMusicVol = Number(window.localStorage.getItem(MUSIC_VOL_KEY));
+        if (!Number.isNaN(savedMusicVol) && savedMusicVol >= 0 && savedMusicVol <= 1 && window.localStorage.getItem(MUSIC_VOL_KEY) !== null) {
+          this.musicVolume = savedMusicVol;
+        }
+        const savedSfxVol = Number(window.localStorage.getItem(SFX_VOL_KEY));
+        if (!Number.isNaN(savedSfxVol) && savedSfxVol >= 0 && savedSfxVol <= 1 && window.localStorage.getItem(SFX_VOL_KEY) !== null) {
+          this.sfxVolume = savedSfxVol;
+        }
+      } catch {
+        // ignore storage errors
+      }
+
+      // Start music loop immediately if default ON (AudioContext will unlock on first gesture if browser suspends autoplay)
+      if (this.musicEnabled) {
+        this.startMusicLoop();
+      }
+
+      // Unlock Web Audio API on very first touch/click/key & auto-resume background music if enabled
       const unlockAndTap = (e: Event) => {
-        this.ensureCtx();
+        const ctx = this.ensureCtx();
+        if (ctx && this.musicEnabled && this.musicInterval === null) {
+          this.startMusicLoop();
+        }
         const target = e.target as HTMLElement | null;
         if (target && target.closest('button')) {
           setTimeout(() => {
@@ -19,9 +55,29 @@ class NeonSoundEngine {
           }, 10);
         }
       };
+
+      const unlockOnly = () => {
+        const ctx = this.ensureCtx();
+        if (ctx && this.musicEnabled && this.musicInterval === null) {
+          this.startMusicLoop();
+        }
+      };
+
       window.addEventListener('pointerdown', unlockAndTap, { passive: true, capture: true });
-      window.addEventListener('touchstart', () => this.ensureCtx(), { passive: true, once: true });
+      window.addEventListener('touchstart', unlockOnly, { passive: true, capture: true });
+      window.addEventListener('keydown', unlockOnly, { passive: true, capture: true });
     }
+  }
+
+  subscribe(listener: AudioListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private emitChange() {
+    this.listeners.forEach((fn) => fn());
   }
 
   private ensureCtx(): AudioContext | null {
@@ -38,65 +94,124 @@ class NeonSoundEngine {
 
   setSfxEnabled(val: boolean) {
     this.sfxEnabled = val;
+    try {
+      window.localStorage.setItem(SFX_STORAGE_KEY, String(val));
+    } catch {
+      // ignore
+    }
+    this.emitChange();
   }
 
   isSfxEnabled() {
     return this.sfxEnabled;
   }
 
+  setMusicEnabled(val: boolean): boolean {
+    this.musicEnabled = val;
+    try {
+      window.localStorage.setItem(MUSIC_STORAGE_KEY, String(val));
+    } catch {
+      // ignore
+    }
+    if (this.musicEnabled) {
+      this.ensureCtx();
+      this.startMusicLoop();
+    } else {
+      this.stopMusicLoop();
+    }
+    this.emitChange();
+    return this.musicEnabled;
+  }
+
   isMusicEnabled() {
     return this.musicEnabled;
+  }
+
+  getMusicVolume() {
+    return this.musicVolume;
+  }
+
+  setMusicVolume(vol: number) {
+    this.musicVolume = Math.max(0, Math.min(1, vol));
+    try {
+      window.localStorage.setItem(MUSIC_VOL_KEY, String(this.musicVolume));
+    } catch {
+      // ignore
+    }
+    this.emitChange();
+  }
+
+  getSfxVolume() {
+    return this.sfxVolume;
+  }
+
+  setSfxVolume(vol: number) {
+    this.sfxVolume = Math.max(0, Math.min(1, vol));
+    try {
+      window.localStorage.setItem(SFX_VOL_KEY, String(this.sfxVolume));
+    } catch {
+      // ignore
+    }
+    this.emitChange();
+  }
+
+  private startMusicLoop() {
+    if (typeof window === 'undefined' || this.musicInterval !== null) return;
+    const bass = [110, 110, 130.81, 146.83, 164.81, 146.83, 130.81, 98];
+    const arp = [440, 523.25, 659.25, 587.33, 659.25, 783.99, 659.25, 523.25];
+    let step = 0;
+    this.musicInterval = window.setInterval(() => {
+      if (!this.musicEnabled || this.musicVolume <= 0.01) return;
+      const ctx = this.ensureCtx();
+      if (!ctx || ctx.state !== 'running') return;
+      const now = ctx.currentTime;
+      const volScale = this.musicVolume;
+
+      // Warm triangle bass
+      const bOsc = ctx.createOscillator();
+      const bGain = ctx.createGain();
+      bOsc.type = 'triangle';
+      bOsc.frequency.setValueAtTime(bass[step % bass.length], now);
+      bGain.gain.setValueAtTime(0.032 * volScale, now);
+      bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      bOsc.connect(bGain);
+      bGain.connect(ctx.destination);
+      bOsc.start(now);
+      bOsc.stop(now + 0.34);
+
+      // Soft sine neon arpeggio
+      const aOsc = ctx.createOscillator();
+      const aGain = ctx.createGain();
+      aOsc.type = 'sine';
+      aOsc.frequency.setValueAtTime(arp[step % arp.length], now + 0.04);
+      aGain.gain.setValueAtTime(0.018 * volScale, now + 0.04);
+      aGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      aOsc.connect(aGain);
+      aGain.connect(ctx.destination);
+      aOsc.start(now + 0.04);
+      aOsc.stop(now + 0.28);
+
+      step++;
+    }, 320);
+  }
+
+  private stopMusicLoop() {
+    if (this.musicInterval !== null) {
+      clearInterval(this.musicInterval);
+      this.musicInterval = null;
+    }
   }
 
   /**
    * 2-Voice Upbeat Neon Arcade Synth Loop (Bassline + Sparkle Arpeggio)
    */
   toggleMusic(): boolean {
-    this.musicEnabled = !this.musicEnabled;
-    if (this.musicEnabled) {
-      const bass = [110, 110, 130.81, 146.83, 164.81, 146.83, 130.81, 98];
-      const arp = [440, 523.25, 659.25, 587.33, 659.25, 783.99, 659.25, 523.25];
-      let step = 0;
-      this.musicInterval = window.setInterval(() => {
-        const ctx = this.ensureCtx();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-
-        // Warm triangle bass
-        const bOsc = ctx.createOscillator();
-        const bGain = ctx.createGain();
-        bOsc.type = 'triangle';
-        bOsc.frequency.setValueAtTime(bass[step % bass.length], now);
-        bGain.gain.setValueAtTime(0.032, now);
-        bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
-        bOsc.connect(bGain);
-        bGain.connect(ctx.destination);
-        bOsc.start(now);
-        bOsc.stop(now + 0.34);
-
-        // Soft sine neon arpeggio
-        const aOsc = ctx.createOscillator();
-        const aGain = ctx.createGain();
-        aOsc.type = 'sine';
-        aOsc.frequency.setValueAtTime(arp[step % arp.length], now + 0.04);
-        aGain.gain.setValueAtTime(0.018, now + 0.04);
-        aGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-        aOsc.connect(aGain);
-        aGain.connect(ctx.destination);
-        aOsc.start(now + 0.04);
-        aOsc.stop(now + 0.28);
-
-        step++;
-      }, 320);
-    } else if (this.musicInterval !== null) {
-      clearInterval(this.musicInterval);
-      this.musicInterval = null;
-    }
-    return this.musicEnabled;
+    return this.setMusicEnabled(!this.musicEnabled);
   }
 
   playTone(freq: number, duration = 0.12, type: OscillatorType = 'sine', volume = 0.08, delayMs = 0) {
-    if (!this.sfxEnabled) return;
+    if (!this.sfxEnabled || this.sfxVolume <= 0.01) return;
+    const scaledVol = Math.max(0.002, volume * this.sfxVolume);
     const trigger = () => {
       const ctx = this.ensureCtx();
       if (!ctx) return;
@@ -105,7 +220,7 @@ class NeonSoundEngine {
       const gain = ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(volume, now);
+      gain.gain.setValueAtTime(scaledVol, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -180,11 +295,10 @@ class NeonSoundEngine {
   /** Celebratory confetti cannon pop + sparkle burst for Winner Popup Blast */
   blast() {
     this.lastSpecialSfxAt = Date.now();
-    if (!this.sfxEnabled) return;
+    if (!this.sfxEnabled || this.sfxVolume <= 0.01) return;
     const ctx = this.ensureCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
-    // Short filtered noise burst (confetti cannon pop)
     const bufferSize = Math.floor(ctx.sampleRate * 0.18);
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -197,14 +311,13 @@ class NeonSoundEngine {
     filter.type = 'bandpass';
     filter.frequency.setValueAtTime(1200, now);
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.setValueAtTime(0.18 * this.sfxVolume, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
     noise.connect(filter);
     filter.connect(gain);
     gain.connect(ctx.destination);
     noise.start(now);
 
-    // Ascending sparkle shimmer
     [784, 1046.5, 1318.5, 1568, 2093].forEach((f, idx) => {
       this.playTone(f, 0.16, 'sine', 0.07, 60 + idx * 55);
     });
