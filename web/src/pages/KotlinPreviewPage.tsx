@@ -2883,47 +2883,77 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                       </div>
                     )}
 
-                    {/* 2. MOBILE 10,000-LEVEL STAGE CHAIN */}
+                    {/* 2. FULL-SCREEN CENTER-ALIGNED 10,000-LEVEL STAGE CHAIN */}
                     {androidGameMode === 'stage' && stagePuzzle && (
-                      <div style={{ background: '#121A36', borderRadius: 16, padding: 14, border: '1px solid rgba(255,46,151,0.45)', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                        <div className="font-display text-cyan" style={{ fontSize: '0.84rem' }}>
-                          STAGE {stagePuzzle.stage} • {stagePuzzle.tierName}
+                      <div
+                        style={{
+                          position: fullScreenMobile ? 'fixed' : 'absolute',
+                          inset: 0,
+                          zIndex: 55,
+                          background: 'radial-gradient(circle at 50% 15%, rgba(255,46,151,0.22), rgba(119,59,255,0.18) 48%, #090B1A 88%)',
+                          padding: fullScreenMobile ? 'calc(16px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px))' : '16px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          gap: 14,
+                          overflowY: 'auto',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <button type="button" className="btn-ghost" style={{ padding: '6px 10px', fontSize: '0.74rem' }} onClick={() => setAndroidGameMode('catalog')}>
+                            <ArrowLeft size={14} /> Games
+                          </button>
+                          <div className="font-display text-cyan" style={{ fontSize: '0.9rem' }}>
+                            ⚡ LEVEL {stagePuzzle.stage}
+                          </div>
+                          <span className="badge-pill" style={{ background: 'rgba(255,202,87,0.18)', color: 'var(--neon-gold)', fontSize: '0.64rem' }}>
+                            {stagePuzzle.tierName}
+                          </span>
                         </div>
-                        <div className="text-muted" style={{ fontSize: '0.74rem' }}>
-                          Hint: <strong style={{ color: '#fff' }}>{stagePuzzle.hint}</strong>
+
+                        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18, textAlign: 'center' }}>
+                          <div style={{ background: 'rgba(18,26,54,0.85)', border: '1px solid rgba(54,229,255,0.32)', borderRadius: 14, padding: '10px 16px', maxWidth: 340, width: '100%' }}>
+                            <div className="text-muted" style={{ fontSize: '0.68rem', letterSpacing: '0.1em' }}>CLUE</div>
+                            <div style={{ color: '#F2F6FF', fontSize: '0.92rem', fontWeight: 700, marginTop: 2 }}>{stagePuzzle.hint}</div>
+                          </div>
+
+                          <div style={{ display: 'flex', justifyContent: 'center', gap: 7, flexWrap: 'wrap' }}>
+                            {stagePuzzle.scrambled.split('').map((_: string, i: number) => (
+                              <div key={i} className={`answer-slot ${stageSelected[i] !== undefined ? 'filled' : ''}`} style={{ width: 44, height: 48, fontSize: '1.15rem' }}>
+                                {stageSelected[i] !== undefined ? stagePuzzle.scrambled[stageSelected[i]] : ''}
+                              </div>
+                            ))}
+                          </div>
+
+                          <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap', maxWidth: 340 }}>
+                            {stagePuzzle.scrambled.split('').map((ch: string, i: number) => {
+                              const used = stageSelected.includes(i);
+                              return (
+                                <button
+                                  key={i}
+                                  type="button"
+                                  disabled={used}
+                                  className={`letter-tile ${used ? 'used' : ''}`}
+                                  style={{ width: 46, height: 50, fontSize: '1.15rem' }}
+                                  onClick={() => {
+                                    soundEngine.click();
+                                    setStageSelected((p) => [...p, i]);
+                                  }}
+                                >
+                                  {ch}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'center', gap: 5, flexWrap: 'wrap' }}>
-                          {stagePuzzle.scrambled.split('').map((_: string, i: number) => (
-                            <div key={i} className={`answer-slot ${stageSelected[i] !== undefined ? 'filled' : ''}`} style={{ width: 38, height: 42, fontSize: '1rem' }}>
-                              {stageSelected[i] !== undefined ? stagePuzzle.scrambled[stageSelected[i]] : ''}
-                            </div>
-                          ))}
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          {stagePuzzle.scrambled.split('').map((ch: string, i: number) => {
-                            const used = stageSelected.includes(i);
-                            return (
-                              <button
-                                key={i}
-                                type="button"
-                                disabled={used}
-                                className={`letter-tile ${used ? 'used' : ''}`}
-                                style={{ width: 40, height: 42, fontSize: '1rem' }}
-                                onClick={() => {
-                                  soundEngine.click();
-                                  setStageSelected((p) => [...p, i]);
-                                }}
-                              >
-                                {ch}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <div style={{ display: 'flex', gap: 8 }}>
-                          <button className="btn-ghost" style={{ flex: 1, fontSize: '0.74rem' }} onClick={() => setStageSelected([])}>Clear</button>
+
+                        <div style={{ display: 'flex', gap: 10 }}>
+                          <button className="btn-ghost" style={{ flex: 1, fontSize: '0.8rem' }} onClick={() => setStageSelected((p) => p.slice(0, -1))}>
+                            <ArrowLeft size={14} /> Clear
+                          </button>
                           <button
-                            className="btn-neon btn-gold"
-                            style={{ flex: 2, fontSize: '0.74rem' }}
+                            className="btn-neon btn-gold shimmer-btn"
+                            style={{ flex: 2, fontSize: '0.82rem' }}
                             disabled={stageSelected.length !== stagePuzzle.scrambled.length}
                             onClick={() =>
                               runWalletAction(async () => {
@@ -2943,124 +2973,231 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                               })
                             }
                           >
-                            Submit Stage {stagePuzzle.stage}
+                            Submit Level {stagePuzzle.stage} →
                           </button>
                         </div>
                       </div>
                     )}
 
-                    {/* 3. MOBILE DAILY SURGE */}
+                    {/* 3. FULL-SCREEN CENTER-ALIGNED DAILY SURGE */}
                     {androidGameMode === 'daily' && (
-                      <div style={{ background: '#121A36', borderRadius: 16, padding: 14, border: '1px solid rgba(255,46,151,0.45)', display: 'flex', flexDirection: 'column', gap: 10, textAlign: 'center' }}>
-                        <div className="font-display text-cyan" style={{ fontSize: '0.86rem' }}>DAILY SURGE PUZZLE</div>
-                        <div className="text-muted" style={{ fontSize: '0.76rem' }}>
-                          Hint: <strong style={{ color: '#eef4ff' }}>{daily?.hint ?? 'Loading...'}</strong>
+                      <div
+                        style={{
+                          position: fullScreenMobile ? 'fixed' : 'absolute',
+                          inset: 0,
+                          zIndex: 55,
+                          background: 'radial-gradient(circle at 50% 15%, rgba(255,202,87,0.2), rgba(119,59,255,0.2) 48%, #090B1A 88%)',
+                          padding: fullScreenMobile ? 'calc(16px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px))' : '16px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          gap: 14,
+                          overflowY: 'auto',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <button type="button" className="btn-ghost" style={{ padding: '6px 10px', fontSize: '0.74rem' }} onClick={() => setAndroidGameMode('catalog')}>
+                            <ArrowLeft size={14} /> Games
+                          </button>
+                          <div className="font-display text-gold" style={{ fontSize: '0.9rem' }}>🌟 DAILY SURGE</div>
+                          <span className="badge-pill" style={{ background: 'rgba(41,230,140,0.18)', color: 'var(--neon-green)', fontSize: '0.64rem' }}>
+                            BONUS
+                          </span>
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          {dailyLetters.map((_: string, i: number) => (
-                            <div key={i} className={`answer-slot ${builtWord[i] ? 'filled' : ''}`} style={{ width: 40, height: 44, fontSize: '1.05rem' }}>
-                              {builtWord[i] || ''}
-                            </div>
-                          ))}
+
+                        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18, textAlign: 'center' }}>
+                          <div style={{ background: 'rgba(18,26,54,0.85)', border: '1px solid rgba(255,202,87,0.35)', borderRadius: 14, padding: '10px 16px', maxWidth: 340, width: '100%' }}>
+                            <div className="text-muted" style={{ fontSize: '0.68rem', letterSpacing: '0.1em' }}>TODAY&apos;S HINT</div>
+                            <div style={{ color: '#F2F6FF', fontSize: '0.92rem', fontWeight: 700, marginTop: 2 }}>{daily?.hint ?? 'Loading...'}</div>
+                          </div>
+
+                          <div style={{ display: 'flex', justifyContent: 'center', gap: 7, flexWrap: 'wrap' }}>
+                            {dailyLetters.map((_: string, i: number) => (
+                              <div key={i} className={`answer-slot ${builtWord[i] ? 'filled' : ''}`} style={{ width: 44, height: 48, fontSize: '1.15rem' }}>
+                                {builtWord[i] || ''}
+                              </div>
+                            ))}
+                          </div>
+
+                          <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap', maxWidth: 340 }}>
+                            {dailyLetters.map((ch: string, i: number) => {
+                              const used = selectedIdx.includes(i);
+                              return (
+                                <button
+                                  key={i}
+                                  type="button"
+                                  disabled={used}
+                                  className={`letter-tile ${used ? 'used' : ''}`}
+                                  style={{ width: 46, height: 50, fontSize: '1.15rem' }}
+                                  onClick={() => {
+                                    soundEngine.click();
+                                    setSelectedIdx((p) => [...p, i]);
+                                  }}
+                                >
+                                  {ch}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'center', gap: 7, flexWrap: 'wrap' }}>
-                          {dailyLetters.map((ch: string, i: number) => {
-                            const used = selectedIdx.includes(i);
-                            return (
-                              <button
-                                key={i}
-                                type="button"
-                                disabled={used}
-                                className={`letter-tile ${used ? 'used' : ''}`}
-                                style={{ width: 42, height: 44, fontSize: '1.05rem' }}
-                                onClick={() => {
-                                  soundEngine.click();
-                                  setSelectedIdx((p) => [...p, i]);
-                                }}
-                              >
-                                {ch}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <div style={{ display: 'flex', gap: 8 }}>
-                          <button className="btn-ghost" style={{ flex: 1, fontSize: '0.75rem' }} onClick={() => setSelectedIdx([])}>Clear</button>
+
+                        <div style={{ display: 'flex', gap: 10 }}>
+                          <button className="btn-ghost" style={{ flex: 1, fontSize: '0.8rem' }} onClick={() => setSelectedIdx((p) => p.slice(0, -1))}>
+                            <ArrowLeft size={14} /> Clear
+                          </button>
                           <button
-                            className="btn-neon btn-magenta"
-                            style={{ flex: 2, fontSize: '0.75rem' }}
+                            className="btn-neon btn-magenta shimmer-btn"
+                            style={{ flex: 2, fontSize: '0.82rem' }}
                             disabled={busy || !daily || builtWord.length !== dailyLetters.length}
                             onClick={handleSolveDaily}
                           >
-                            Submit Word
+                            Submit Daily Word →
                           </button>
                         </div>
                       </div>
                     )}
 
-                    {/* 4. MOBILE WORD CHAIN */}
+                    {/* 4. FULL-SCREEN CENTER-ALIGNED WORD CHAIN */}
                     {androidGameMode === 'chain' && (
-                      <div style={{ background: '#121A36', borderRadius: 16, padding: 14, border: '1px solid rgba(54,229,255,0.4)' }}>
-                        <div className="font-display text-cyan" style={{ fontSize: '0.84rem', marginBottom: 8 }}>
-                          🔗 WORD CHAIN (Length: {chainWords.length})
+                      <div
+                        style={{
+                          position: fullScreenMobile ? 'fixed' : 'absolute',
+                          inset: 0,
+                          zIndex: 55,
+                          background: 'radial-gradient(circle at 50% 15%, rgba(54,229,255,0.2), rgba(37,99,235,0.18) 48%, #090B1A 88%)',
+                          padding: fullScreenMobile ? 'calc(16px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px))' : '16px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          gap: 14,
+                          overflowY: 'auto',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <button type="button" className="btn-ghost" style={{ padding: '6px 10px', fontSize: '0.74rem' }} onClick={() => setAndroidGameMode('catalog')}>
+                            <ArrowLeft size={14} /> Games
+                          </button>
+                          <div className="font-display text-cyan" style={{ fontSize: '0.9rem' }}>🔗 WORD CHAIN</div>
+                          <span className="badge-pill" style={{ background: 'rgba(41,230,140,0.18)', color: 'var(--neon-green)', fontSize: '0.68rem' }}>
+                            CHAIN {chainWords.length}
+                          </span>
                         </div>
-                        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 10 }}>
-                          {chainWords.slice(-5).map((w, i) => (
-                            <span key={i} className="badge-pill" style={{ background: 'rgba(54,229,255,0.16)', color: '#fff' }}>
-                              {w.slice(0, -1)}<strong className="text-gold">{w.slice(-1)}</strong>
-                            </span>
-                          ))}
+
+                        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, textAlign: 'center' }}>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
+                            {chainWords.slice(-6).map((w, i) => (
+                              <span key={i} className="badge-pill" style={{ background: 'rgba(54,229,255,0.16)', color: '#fff', fontSize: '0.82rem', padding: '5px 12px' }}>
+                                {w.slice(0, -1)}<strong className="text-gold">{w.slice(-1)}</strong>
+                              </span>
+                            ))}
+                          </div>
+
+                          <div>
+                            <div className="text-muted" style={{ fontSize: '0.72rem', marginBottom: 6 }}>NEXT WORD STARTS WITH</div>
+                            <div
+                              className="font-display text-gold"
+                              style={{
+                                display: 'inline-flex',
+                                width: 64,
+                                height: 64,
+                                borderRadius: 16,
+                                background: 'rgba(255,202,87,0.15)',
+                                border: '2px solid var(--neon-gold)',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: '2rem',
+                              }}
+                            >
+                              {chainWords[chainWords.length - 1].slice(-1)}
+                            </div>
+                          </div>
+
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const w = chainInput.trim().toUpperCase();
+                              const reqChar = chainWords[chainWords.length - 1].slice(-1);
+                              if (w.length >= 3 && w.startsWith(reqChar) && !chainWords.includes(w)) {
+                                soundEngine.correct();
+                                setChainWords((p) => [...p, w]);
+                                setChainInput('');
+                                setStatus(`Chained ${w}! Next starts with "${w.slice(-1)}"`);
+                              } else {
+                                soundEngine.wrong();
+                                setStatus(`Word must start with "${reqChar}" (min 3 letters)`);
+                              }
+                            }}
+                            style={{ display: 'flex', gap: 8, width: '100%', maxWidth: 340 }}
+                          >
+                            <input
+                              className="neon-input"
+                              style={{ padding: '11px 12px', fontSize: '0.92rem', textAlign: 'center', fontWeight: 700 }}
+                              placeholder={`Starts with ${chainWords[chainWords.length - 1].slice(-1)}...`}
+                              value={chainInput}
+                              onChange={(e) => setChainInput(e.target.value.toUpperCase())}
+                            />
+                            <button type="submit" className="btn-neon btn-gold" style={{ padding: '0 16px', fontSize: '0.82rem' }}>Go →</button>
+                          </form>
                         </div>
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            const w = chainInput.trim().toUpperCase();
-                            const reqChar = chainWords[chainWords.length - 1].slice(-1);
-                            if (w.length >= 3 && w.startsWith(reqChar) && !chainWords.includes(w)) {
-                              soundEngine.correct();
-                              setChainWords((p) => [...p, w]);
-                              setChainInput('');
-                              setStatus(`Chained ${w}! Next starts with "${w.slice(-1)}"`);
-                            } else {
-                              soundEngine.wrong();
-                              setStatus(`Word must start with "${reqChar}" (min 3 letters)`);
-                            }
-                          }}
-                          style={{ display: 'flex', gap: 6 }}
-                        >
-                          <input
-                            className="neon-input"
-                            style={{ padding: '8px 10px', fontSize: '0.8rem' }}
-                            placeholder={`Starts with ${chainWords[chainWords.length - 1].slice(-1)}...`}
-                            value={chainInput}
-                            onChange={(e) => setChainInput(e.target.value.toUpperCase())}
-                          />
-                          <button type="submit" className="btn-neon btn-gold" style={{ padding: '8px 12px', fontSize: '0.75rem' }}>Go</button>
-                        </form>
+
+                        <div className="text-muted" style={{ textAlign: 'center', fontSize: '0.72rem' }}>
+                          {status}
+                        </div>
                       </div>
                     )}
 
-                    {/* 5. MOBILE MISSING LETTER */}
+                    {/* 5. FULL-SCREEN CENTER-ALIGNED MISSING LETTER */}
                     {androidGameMode === 'missing' && (
-                      <div style={{ background: '#121A36', borderRadius: 16, padding: 14, textAlign: 'center', border: '1px solid rgba(119,59,255,0.45)' }}>
-                        <div className="font-display text-gold" style={{ fontSize: '0.84rem', marginBottom: 8 }}>
-                          🧩 MISSING LETTER • Score: {missingScore}
+                      <div
+                        style={{
+                          position: fullScreenMobile ? 'fixed' : 'absolute',
+                          inset: 0,
+                          zIndex: 55,
+                          background: 'radial-gradient(circle at 50% 15%, rgba(119,59,255,0.24), rgba(41,230,140,0.14) 50%, #090B1A 88%)',
+                          padding: fullScreenMobile ? 'calc(16px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px))' : '16px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          gap: 14,
+                          overflowY: 'auto',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <button type="button" className="btn-ghost" style={{ padding: '6px 10px', fontSize: '0.74rem' }} onClick={() => setAndroidGameMode('catalog')}>
+                            <ArrowLeft size={14} /> Games
+                          </button>
+                          <div className="font-display text-cyan" style={{ fontSize: '0.9rem' }}>🧩 MISSING LETTER</div>
+                          <span className="badge-pill" style={{ background: 'rgba(255,202,87,0.18)', color: 'var(--neon-gold)', fontSize: '0.68rem' }}>
+                            {missingScore} PTS
+                          </span>
                         </div>
+
                         {(() => {
                           const list = [
-                            { d: 'N _ O N', m: 'E', opts: ['A', 'E', 'I', 'O'] },
-                            { d: 'A R _ N A', m: 'E', opts: ['E', 'O', 'U', 'A'] },
-                            { d: 'S _ N', m: 'U', opts: ['A', 'O', 'U', 'I'] },
+                            { d: 'N _ O N', m: 'E', h: 'Glowing arcade gas', opts: ['A', 'E', 'I', 'O'] },
+                            { d: 'A R _ N A', m: 'E', h: 'Multiplayer battleground', opts: ['E', 'O', 'U', 'A'] },
+                            { d: 'G A L _ X Y', m: 'A', h: 'Billions of stars', opts: ['A', 'E', 'O', 'U'] },
+                            { d: 'P L A _ E T', m: 'N', h: 'Orbits a star', opts: ['M', 'N', 'R', 'T'] },
+                            { d: 'T R O _ H Y', m: 'P', h: 'Champion cup', opts: ['B', 'P', 'F', 'V'] },
+                            { d: 'V O L _ A N O', m: 'C', h: 'Erupts with lava', opts: ['C', 'K', 'G', 'S'] },
+                            { d: 'C R Y _ T A L', m: 'S', h: 'Sparkling mineral', opts: ['C', 'S', 'Z', 'T'] },
+                            { d: 'P H O _ N I X', m: 'E', h: 'Mythical fire bird', opts: ['A', 'E', 'I', 'O'] },
                           ];
                           const cur = list[missingIdx % list.length];
                           return (
-                            <>
-                              <div className="font-display" style={{ fontSize: '1.6rem', letterSpacing: '0.2em', marginBottom: 12 }}>{cur.d}</div>
-                              <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
+                            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18, textAlign: 'center' }}>
+                              <div className="font-display" style={{ fontSize: '2.1rem', letterSpacing: '0.2em', color: '#fff', textShadow: '0 0 18px rgba(54,229,255,0.45)' }}>
+                                {cur.d}
+                              </div>
+                              <div className="text-muted" style={{ fontSize: '0.84rem' }}>
+                                Hint: <strong style={{ color: '#F2F6FF' }}>{cur.h}</strong>
+                              </div>
+                              <div style={{ display: 'flex', justifyContent: 'center', gap: 12 }}>
                                 {cur.opts.map((o) => (
                                   <button
                                     key={o}
                                     className="letter-tile"
-                                    style={{ width: 42, height: 44, fontSize: '1rem' }}
+                                    style={{ width: 52, height: 56, fontSize: '1.25rem' }}
                                     onClick={() => {
                                       if (o === cur.m) {
                                         soundEngine.correct();
@@ -3077,34 +3214,38 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                                   </button>
                                 ))}
                               </div>
-                            </>
+                            </div>
                           );
                         })()}
+
+                        <div className="text-cyan" style={{ textAlign: 'center', fontSize: '0.78rem', fontWeight: 700 }}>
+                          {status}
+                        </div>
                       </div>
                     )}
 
                     {/* 6. BEAUTIFIED 2027 AAA ALL 10 GAME MODES CATALOG INSIDE MOBILE / KOTLIN */}
                     {androidGameMode === 'catalog' && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span className="font-display text-cyan" style={{ fontSize: '0.78rem' }}>🎮 ALL 10 ARENA GAMES</span>
+                          <span className="font-display text-cyan" style={{ fontSize: '0.82rem' }}>🎮 TOP 10 ARENA GAMES</span>
                           <span className="badge-pill" style={{ background: 'rgba(255,202,87,0.18)', color: 'var(--neon-gold)', fontSize: '0.58rem' }}>
-                            HARD &amp; PRO MODES
+                            FULL-SCREEN PLAY
                           </span>
                         </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                           {[
-                            { icon: '🎨', title: 'Crossword', sub: 'Anagrams • Hard', live: '184', tile: 'tile-gold', mode: 'crossword' as const },
+                            { icon: '🎨', title: 'Crossword', sub: '18K+ Words • Hard', live: '248', tile: 'tile-gold', mode: 'crossword' as const },
                             { icon: '⚡', title: 'Word Rush', sub: '10,000 Levels', live: '312', tile: 'tile-purple', mode: 'stage' as const },
-                            { icon: '🔗', title: 'Word Chain', sub: 'Speed Combo', live: '96', tile: 'tile-blue', mode: 'chain' as const },
-                            { icon: '🧩', title: 'Missing Letter', sub: 'Reflex Drill', live: '74', tile: 'tile-green', mode: 'missing' as const },
-                            { icon: '🌟', title: 'Daily Brain', sub: 'Bonus Coins', live: '220', tile: 'tile-gold', mode: 'daily' as const },
-                            { icon: '🚀', title: 'Speed Battle', sub: '3–10 Live MP', live: '148', tile: 'tile-blue', mode: 'arena' as const },
+                            { icon: '🔗', title: 'Word Chain', sub: 'Speed Combo', live: '118', tile: 'tile-blue', mode: 'chain' as const },
+                            { icon: '🧩', title: 'Missing Letter', sub: 'Reflex Drill', live: '94', tile: 'tile-green', mode: 'missing' as const },
+                            { icon: '🌟', title: 'Daily Brain', sub: 'Bonus Coins', live: '224', tile: 'tile-gold', mode: 'daily' as const },
+                            { icon: '🚀', title: 'Speed Battle', sub: '3–10 Live MP', live: '176', tile: 'tile-blue', mode: 'arena' as const },
                             { icon: '🔍', title: 'Mystery Word', sub: 'Hard Clues', live: '88', tile: 'tile-purple', mode: 'stage' as const },
-                            { icon: '🧠', title: 'Brain Arena', sub: 'Elite Tier', live: '115', tile: 'tile-green', mode: 'arena' as const },
-                            { icon: '🛡️', title: 'Team Clash', sub: 'Squad Battle', live: '64', tile: 'tile-blue', mode: 'arena' as const },
-                            { icon: '🏆', title: 'Tournament', sub: 'Mega Prize', live: '290', tile: 'tile-gold', mode: 'arena' as const },
-                          ].map((g) => (
+                            { icon: '🧠', title: 'Brain Arena', sub: 'Elite Tier', live: '142', tile: 'tile-green', mode: 'arena' as const },
+                            { icon: '🛡️', title: 'Team Clash', sub: 'Squad Battle', live: '79', tile: 'tile-blue', mode: 'arena' as const },
+                            { icon: '🏆', title: 'Tournament', sub: 'Mega Prize', live: '295', tile: 'tile-gold', mode: 'arena' as const },
+                          ].map((g, idx) => (
                             <button
                               key={g.title}
                               type="button"
@@ -3115,21 +3256,27 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                                 else setAndroidGameMode(g.mode);
                               }}
                               style={{
-                                padding: '12px 10px',
+                                padding: '12px 11px',
+                                minHeight: 108,
                                 display: 'flex',
                                 flexDirection: 'column',
+                                justifyContent: 'space-between',
                                 gap: 4,
                                 textAlign: 'left',
                               }}
                             >
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                                <span style={{ fontSize: '1.35rem', lineHeight: 1 }}>{g.icon}</span>
-                                <span style={{ fontSize: '0.56rem', fontWeight: 900, padding: '2px 5px', borderRadius: 999, background: 'rgba(0,0,0,0.28)', color: '#fff' }}>
+                                <span style={{ fontSize: '1.45rem', lineHeight: 1 }}>{g.icon}</span>
+                                <span style={{ fontSize: '0.56rem', fontWeight: 900, padding: '2px 6px', borderRadius: 999, background: 'rgba(0,0,0,0.32)', color: '#42F5A1' }}>
                                   ● {g.live}
                                 </span>
                               </div>
-                              <div className="font-display" style={{ fontSize: '0.76rem', fontWeight: 900, marginTop: 2 }}>{g.title}</div>
-                              <div style={{ fontSize: '0.6rem', opacity: 0.9, fontWeight: 700 }}>{g.sub}</div>
+                              <div>
+                                <div className="font-display" style={{ fontSize: '0.8rem', fontWeight: 900 }}>
+                                  <span style={{ opacity: 0.7 }}>#{idx + 1}</span> {g.title}
+                                </div>
+                                <div style={{ fontSize: '0.62rem', opacity: 0.92, fontWeight: 700, marginTop: 1 }}>{g.sub}</div>
+                              </div>
                             </button>
                           ))}
                         </div>
