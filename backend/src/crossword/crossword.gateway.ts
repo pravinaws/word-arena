@@ -667,6 +667,7 @@ export class CrosswordGateway implements OnModuleInit {
     }
     const snapshot = this.serializeRoom(room);
     this.server.to(code).emit('cw:room_state', snapshot);
+    client.emit('cw:room_state', snapshot);
     this.broadcastLiveLobbies();
 
     // Quick Auto-Start: if all seats in the lobby are filled, start right away!
@@ -680,6 +681,34 @@ export class CrosswordGateway implements OnModuleInit {
       ok: true,
       room: snapshot,
       board: room.status === 'in_progress' ? toClientCrosswordBoard(room.puzzleId, room.board) : null,
+    };
+  }
+
+  /**
+   * Re-attaches a client socket to its active Socket.IO room (e.g. after reconnect or tab focus)
+   * and returns the latest authoritative room snapshot + board if the match already started.
+   */
+  @SubscribeMessage('cw:sync')
+  async handleSync(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { roomCode: string },
+  ) {
+    const code = (body?.roomCode || '').trim().toUpperCase();
+    const room = this.rooms.get(code);
+    if (!room) return { ok: false, error: 'Room not found' };
+    await client.join(code);
+    const snapshot = this.serializeRoom(room);
+    return {
+      ok: true,
+      room: snapshot,
+      board:
+        room.status === 'in_progress'
+          ? {
+              ...toClientCrosswordBoard(room.puzzleId, room.board),
+              timeLimitSec: 1800,
+              playUntilSolved: true,
+            }
+          : null,
     };
   }
 

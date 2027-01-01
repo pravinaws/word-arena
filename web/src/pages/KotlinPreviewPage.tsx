@@ -580,6 +580,41 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
     return () => clearInterval(t);
   }, [user?.id, tab, !!activeLobby, roomCode]);
 
+  // Real-time room sync heartbeat & reconnect re-join while inside an active lobby
+  useEffect(() => {
+    if (!user || !activeLobby?.roomCode) return;
+    const code = activeLobby.roomCode;
+    const socket = getArenaSocket();
+    const syncRoom = () => {
+      socket.emit('cw:sync', { roomCode: code }, (res: any) => {
+        if (!res?.ok || !res.room) return;
+        setActiveLobby(res.room);
+        setLobbyPlayers(res.room.players || []);
+        if (typeof res.room.lobbySecondsLeft === 'number') {
+          setLobbyWaitSec(res.room.lobbySecondsLeft);
+        }
+        if (res.board && !lobbyBoard) {
+          setLobbyCountdown(null);
+          setLobbyWaitSec(null);
+          setLobbyBoard(res.board);
+          setLobbyMatchOver(false);
+          setLobbyEntries({ ...(res.board?.prefilledCells || {}) });
+          if (res.board?.words?.[0]) {
+            setLobbySelWordId(res.board.words[0].id);
+            setLobbySelCell({ row: res.board.words[0].startRow, col: res.board.words[0].startCol });
+          }
+        }
+      });
+    };
+    syncRoom();
+    socket.on('connect', syncRoom);
+    const interval = window.setInterval(syncRoom, 2000);
+    return () => {
+      socket.off('connect', syncRoom);
+      clearInterval(interval);
+    };
+  }, [user?.id, activeLobby?.roomCode, !!lobbyBoard]);
+
   useEffect(() => {
     if (lobbyWaitSec === null || lobbyWaitSec <= 0) return;
     const t = setInterval(() => setLobbyWaitSec((s) => (s !== null ? Math.max(0, s - 1) : null)), 1000);
