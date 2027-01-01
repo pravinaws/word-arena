@@ -44,6 +44,7 @@ export interface ActiveCrosswordRoom {
   board: GeneratedCrossword;
   players: Map<string, CrosswordRoomPlayer>;
   startedAtMs: number | null;
+  finishedAtMs?: number | null;
   matchTimer: NodeJS.Timeout | null;
   lobbyEndsAtMs: number | null;
   lobbyTimer: NodeJS.Timeout | null;
@@ -78,6 +79,26 @@ export class CrosswordGateway implements OnModuleInit {
 
   onModuleInit() {
     this.ensureFiveCommonLobbies();
+    // Periodic 60s garbage collector: prunes finished rooms > 5 min old so unlimited matches never leak RAM
+    setInterval(() => this.pruneFinishedRooms(), 60_000).unref();
+  }
+
+  private pruneFinishedRooms() {
+    const cutoff = Date.now() - 5 * 60_000;
+    let pruned = 0;
+    for (const [code, room] of this.rooms.entries()) {
+      if (room.status === 'finished' && (room.finishedAtMs || 0) < cutoff) {
+        this.clearLobbyTimer(room);
+        if (room.matchTimer) clearTimeout(room.matchTimer);
+        this.crosswordService.removeLiveBoard(room.puzzleId);
+        this.rooms.delete(code);
+        pruned++;
+      }
+    }
+    if (pruned > 0) {
+      this.logger.log(`Pruned ${pruned} completed rooms (active rooms in memory: ${this.rooms.size})`);
+    }
+    this.replenishLiveLobbies();
   }
 
   /**
@@ -421,6 +442,7 @@ export class CrosswordGateway implements OnModuleInit {
   ) {
     if (room.status === 'finished') return;
     room.status = 'finished';
+    room.finishedAtMs = Date.now();
     this.clearLobbyTimer(room);
     if (room.matchTimer) clearTimeout(room.matchTimer);
 

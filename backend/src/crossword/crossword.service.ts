@@ -18,10 +18,14 @@ export class CrosswordService implements OnModuleInit {
 
   registerLiveBoard(puzzleId: string, board: GeneratedCrossword) {
     this.liveBoards.set(puzzleId, board);
-    if (this.liveBoards.size > 300) {
+    if (this.liveBoards.size > 2000) {
       const oldestKey = this.liveBoards.keys().next().value;
       if (oldestKey) this.liveBoards.delete(oldestKey);
     }
+  }
+
+  removeLiveBoard(puzzleId: string) {
+    this.liveBoards.delete(puzzleId);
   }
 
   constructor(
@@ -38,13 +42,14 @@ export class CrosswordService implements OnModuleInit {
   }
 
   private async seedPictureClues() {
-    const uniqueVocabulary = Array.from(
-      new Map(PICTURE_VOCABULARY.map((v) => [v.word, v])).values(),
+    // Only persist the ~260 curated picture clues in DB; the 18,600+ extended words live in fast O(1) RAM
+    const curatedVocabulary = Array.from(
+      new Map(PICTURE_VOCABULARY.slice(0, 260).map((v) => [v.word, v])).values(),
     );
     const existingCount = await this.cluesRepo.count();
-    if (existingCount >= uniqueVocabulary.length) return;
+    if (existingCount >= curatedVocabulary.length) return;
 
-    for (const v of uniqueVocabulary) {
+    for (const v of curatedVocabulary) {
       const existing = await this.cluesRepo.findOne({ where: { word: v.word } });
       if (existing) continue;
       await this.cluesRepo.save({
@@ -56,7 +61,7 @@ export class CrosswordService implements OnModuleInit {
         approved: true,
       });
     }
-    this.logger.log(`Cached ${uniqueVocabulary.length} picture clues`);
+    this.logger.log(`Cached ${curatedVocabulary.length} curated picture clues (${PICTURE_VOCABULARY.length} total words in RAM)`);
   }
 
   /**

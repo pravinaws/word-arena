@@ -1,7 +1,7 @@
 services:
   mysql:
     image: mysql:8.0
-    container_name: wra-mysql
+    container_name: zypword-mysql
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
@@ -22,16 +22,17 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: wra-redis
+    container_name: zypword-redis
     restart: unless-stopped
     ports:
       - "6379:6379"
 
+  # Horizontally scalable game backend — scale to any count with:
+  # docker compose up -d --scale backend=4
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: wra-backend
     restart: unless-stopped
     depends_on:
       mysql:
@@ -49,23 +50,21 @@ services:
       DB_NAME: ${DB_NAME:-word_rush_arena}
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:-change_this_to_a_long_random_secret_in_production}
-      CORS_ORIGIN: http://localhost:5173
-    ports:
-      - "3000:3000"
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://zypword.com}
+    deploy:
+      replicas: 2
 
-  web:
-    build:
-      context: ./web
-      dockerfile: Dockerfile
-    container_name: wra-web
+  # Nginx Load Balancer with sticky WebSocket & HTTP distribution
+  loadbalancer:
+    image: nginx:1.27-alpine
+    container_name: zypword-lb
     restart: unless-stopped
     depends_on:
       - backend
-    environment:
-      VITE_API_URL: http://localhost:3000/api/v1
-      VITE_SOCKET_URL: http://localhost:3000
     ports:
-      - "5173:5173"
+      - "80:80"
+    volumes:
+      - ./nginx.loadbalancer.conf:/etc/nginx/nginx.conf:ro
 
 volumes:
   mysql_data:
