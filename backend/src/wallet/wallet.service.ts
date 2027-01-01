@@ -673,7 +673,7 @@ export class WalletService {
     const ownerMarginInr = Number((amountInr * TOPUP_OWNER_MARGIN_RATE).toFixed(2));
     const totalPayableInr = Number((amountInr + ownerMarginInr).toFixed(2));
     const amountPaise = Math.round(totalPayableInr * 100);
-    const keyId = process.env.RAZORPAY_KEY_ID || 'rzp_test_WordRushArena';
+    const keyId = process.env.RAZORPAY_KEY_ID || 'rzp_test_ZypWord';
     const isLive = keyId.startsWith('rzp_live_') && Boolean(process.env.RAZORPAY_KEY_SECRET);
     const orderId = `order_${randomBytes(7).toString('hex')}`;
 

@@ -11,7 +11,7 @@ struct WordRushArenaRootView: View {
             Color(red: 0.024, green: 0.035, blue: 0.078).ignoresSafeArea()
 
             VStack(spacing: 20) {
-                Text("WORD RUSH ARENA")
+                Text("ZYPWORD")
                     .font(.system(size: 28, weight: .black, design: .rounded))
                     .foregroundColor(Color(red: 0.0, green: 0.96, blue: 1.0))
 

@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
                     this,
                     NotificationHelper.CHANNEL_REWARDS,
                     1001,
-                    "Word Rush Arena Ready!",
+                    "ZypWord Ready!",
                     "Your 5 Daily Free Lives & Pro Wallet are active.",
                 )
             }

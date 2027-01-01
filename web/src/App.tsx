@@ -45,7 +45,7 @@ function ArenaAppShell() {
   if (loading) {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div className="font-display text-cyan">LOADING WORD RUSH ARENA...</div>
+        <div className="font-display text-cyan">LOADING ZYPWORD...</div>
       </div>
     );
   }

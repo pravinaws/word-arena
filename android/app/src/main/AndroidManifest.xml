@@ -10,7 +10,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="Word Rush Arena"
+        android:label="ZypWord"
         android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity

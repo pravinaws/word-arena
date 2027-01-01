@@ -294,7 +294,7 @@ export function MultiplayerRoom() {
   const shareOnWhatsApp = (code: string, fee: number, pot: number) => {
     const winPrize = Math.floor((pot || fee * maxPlayers) * 0.7);
     const text = encodeURIComponent(
-      `🎮 Join my Word Rush Arena Crossword Lobby!\n🔑 Code: ${code}\n🪙 Entry: ${fee.toLocaleString()}C | 🏆 Winning Prize: ${winPrize.toLocaleString()} Coins\n👉 ${window.location.origin}/?room=${code}`,
+      `🎮 Join my ZypWord Crossword Lobby!\n🔑 Code: ${code}\n🪙 Entry: ${fee.toLocaleString()}C | 🏆 Winning Prize: ${winPrize.toLocaleString()} Coins\n👉 ${window.location.origin}/?room=${code}`,
     );
     window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
   };

@@ -113,7 +113,7 @@ export function RazorpayCheckoutModal({
               <ShieldCheck size={13} /> RAZORPAY SECURE CHECKOUT • {order.mode.toUpperCase()}
             </div>
             <div className="font-display" style={{ fontSize: '1.05rem', fontWeight: 900, marginTop: 3 }}>
-              Word Rush Arena
+              ZypWord
             </div>
             <div style={{ fontSize: '0.72rem', color: '#DBEAFE', marginTop: 2 }}>
               {order.targetType === 'coins'

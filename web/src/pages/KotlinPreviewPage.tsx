@@ -73,7 +73,7 @@ export function KotlinPreviewPage() {
   // 3-second animated splash state
   const [showSplash, setShowSplash] = useState(true);
   const [splashProgress, setSplashProgress] = useState(0);
-  const [splashLetters, setSplashLetters] = useState(['W', 'O', 'R', 'D', 'R', 'U', 'S', 'H']);
+  const [splashLetters, setSplashLetters] = useState(['Z', 'Y', 'P', 'W', 'O', 'R', 'D', '⚡']);
   const [swapHighlight, setSwapHighlight] = useState<[number, number]>([0, 1]);
 
   // Android Notification Center & Heads-Up Banner
@@ -190,7 +190,7 @@ export function KotlinPreviewPage() {
   useEffect(() => {
     if (!showSplash) return;
     setSplashProgress(0);
-    setSplashLetters(['W', 'O', 'R', 'D', 'R', 'U', 'S', 'H']);
+    setSplashLetters(['Z', 'Y', 'P', 'W', 'O', 'R', 'D', '⚡']);
     let tick = 0;
     const totalTicks = 10; // 10 * 300ms = 3000ms (3 seconds)
     const interval = window.setInterval(() => {
@@ -352,7 +352,7 @@ export function KotlinPreviewPage() {
       setNewCustomPass('');
       setConfirmCustomPass('');
       await refreshUser();
-      setStatus('Custom password updated! Welcome back to Word Rush Arena.');
+      setStatus('Custom password updated! Welcome back to ZypWord.');
       pushAndroidNotification('Rewards', 'Password Updated', 'Your custom password is active. Continue playing!');
     } catch (err: any) {
       soundEngine.wrong();
@@ -643,7 +643,7 @@ export function KotlinPreviewPage() {
   };
 
   const shareAndroidWhatsApp = (code: string, fee: number, pot: number) => {
-    const msg = encodeURIComponent(`🎮 Word Rush Arena\n🔑 Room: ${code}\n🪙 Entry: ${fee}C | Pot: ${pot}C (70% Win)\n👉 ${window.location.origin}/?room=${code}`);
+    const msg = encodeURIComponent(`🎮 ZypWord\n🔑 Room: ${code}\n🪙 Entry: ${fee}C | 🏆 Win: ${Math.floor((pot || fee * 3) * 0.7)}C\n👉 ${window.location.origin}/?room=${code}`);
     window.open(`https://wa.me/?text=${msg}`, '_blank', 'noopener,noreferrer');
   };
 
@@ -788,7 +788,7 @@ export function KotlinPreviewPage() {
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: 'var(--neon-cyan)', marginBottom: 2 }}>
-                <span>WORD RUSH • {headsUp.channel.toUpperCase()}</span>
+                <span>ZYPWORD • {headsUp.channel.toUpperCase()}</span>
                 <span>{headsUp.time}</span>
               </div>
               <div style={{ fontWeight: 700, fontSize: '0.8rem', color: '#fff' }}>{headsUp.title}</div>
@@ -856,7 +856,7 @@ export function KotlinPreviewPage() {
                   pushAndroidNotification(
                     'Matches',
                     '1v1 Pro Duel Invite!',
-                    'Blaze Vector challenged you to a 100 Coin Word Rush duel!',
+                    'Blaze Vector challenged you to a 100 Coin ZypWord duel!',
                   )
                 }
               >
@@ -940,8 +940,8 @@ export function KotlinPreviewPage() {
 
               <div>
                 <h1 className="font-display" style={{ fontSize: '1.65rem', marginBottom: 6 }}>
-                  <span className="text-cyan">WORD RUSH</span>{' '}
-                  <span className="text-magenta">ARENA</span>
+                  <span className="text-cyan">ZYP</span>
+                  <span className="text-magenta">WORD</span>
                 </h1>
                 <p className="text-muted" style={{ fontSize: '0.8rem', lineHeight: 1.5 }}>
                   2–10 Player Real-Time Word Battles • 10,000 Progressive Levels • 1v1 Pro Duels • Trophies &amp; Gems
@@ -1035,7 +1035,7 @@ export function KotlinPreviewPage() {
                   <Crown size={12} className="text-gold" /> PRO PLAYER ARENA
                 </span>
                 <h2 className="font-display" style={{ fontSize: '1.35rem', marginBottom: 4 }}>
-                  <span className="text-cyan">WORD RUSH</span> <span className="text-magenta">ARENA</span>
+                  <span className="text-cyan">ZYP</span><span className="text-magenta">WORD</span>
                 </h2>
                 <p className="text-muted" style={{ fontSize: '0.76rem' }}>
                   {authMode === 'login'
@@ -1239,7 +1239,7 @@ export function KotlinPreviewPage() {
                     }}
                   >
                     <span className="text-muted" style={{ fontSize: '0.75rem' }}>
-                      {authMode === 'login' ? 'New to Word Rush Arena?' : 'Already have a Pro account?'}
+                      {authMode === 'login' ? 'New to ZypWord?' : 'Already have a Pro account?'}
                     </span>
                     <button
                       type="button"

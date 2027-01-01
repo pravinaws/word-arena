@@ -22,7 +22,7 @@ import { MailService } from './mail.service';
 function generateReferralCode(username: string): string {
   const prefix = username.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 4).padEnd(4, 'X');
   const suffix = Math.random().toString(36).substring(2, 6).toUpperCase();
-  return `WRA${prefix}${suffix}`.slice(0, 12);
+  return `ZYP${prefix}${suffix}`.slice(0, 12);
 }
 
 @Injectable()
@@ -146,8 +146,8 @@ export class AuthService {
       this.mailService
         .sendEmail(
           referrer.email,
-          'Word Rush Arena — You Earned +25 Referral Coins!',
-          `<h2>🎉 +25 Coins Credited!</h2><p>Your friend <strong>@${username}</strong> just joined Word Rush Arena using your referral code <strong>${referrer.referralCode}</strong>.</p><p><strong>+25 Coins</strong> &amp; <strong>+50 XP</strong> have been added directly to your wallet!</p>`,
+          'ZypWord — You Earned +25 Referral Coins!',
+          `<h2>🎉 +25 Coins Credited!</h2><p>Your friend <strong>@${username}</strong> just joined ZypWord using your referral code <strong>${referrer.referralCode}</strong>.</p><p><strong>+25 Coins</strong> &amp; <strong>+50 XP</strong> have been added directly to your wallet!</p>`,
         )
         .catch(() => {});
     }
@@ -155,7 +155,7 @@ export class AuthService {
     await this.notificationsRepo.save({
       id: randomUUID(),
       userId,
-      title: 'Welcome to Word Rush Arena!',
+      title: 'Welcome to ZypWord!',
       body: 'You received 100 starter Coins (₹10 value) and 5 Play Chances!',
       isRead: false,
     });
@@ -228,7 +228,7 @@ export class AuthService {
     for (let i = 0; i < 6; i++) {
       randomPart += chars[Math.floor(Math.random() * chars.length)];
     }
-    const tempPassword = `WRA-${randomPart}`;
+    const tempPassword = `ZYP-${randomPart}`;
     const resetToken = randomUUID().replace(/-/g, '');
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour expiry
 
@@ -242,9 +242,9 @@ export class AuthService {
 
     const mailRes = await this.mailService.sendEmail(
       email,
-      'Word Rush Arena — Temporary Password & Reset Link (Valid 1 Hr)',
+      'ZypWord — Temporary Password & Reset Link (Valid 1 Hr)',
       `<div style="font-family:sans-serif;max-width:500px;margin:auto;padding:20px;background:#090B1A;color:#F2F6FF;border-radius:14px;">
-        <h2 style="color:#36E5FF;">WORD RUSH ARENA</h2>
+        <h2 style="color:#36E5FF;">ZYPWORD</h2>
         <p>You requested a password reset. Use the temporary password below to sign in (valid for <strong>1 hour</strong>), then set your new custom password:</p>
         <div style="font-size:22px;font-weight:bold;letter-spacing:2px;padding:12px;background:#121A36;color:#FFCA57;border-radius:10px;text-align:center;">${tempPassword}</div>
         <p style="margin-top:16px;"><a href="${resetLink}" style="display:inline-block;padding:10px 18px;background:#773BFF;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;">Open Reset Link →</a></p>

@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun WordRushSplashScreen(onFinished: () -> Unit) {
-    var letters by remember { mutableStateOf(listOf("W", "O", "R", "D", "R", "U", "S", "H")) }
+    var letters by remember { mutableStateOf(listOf("Z", "Y", "P", "W", "O", "R", "D", "⚡")) }
     var progress by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(Unit) {
@@ -66,7 +66,7 @@ fun WordRushSplashScreen(onFinished: () -> Unit) {
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-            Text("WORD RUSH ARENA", color = NeonCyan, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+            Text("ZYPWORD", color = NeonCyan, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(6.dp))
             Text(
                 "2–10 Player Neon Word Battles • 10,000 Levels • Picture Crosswords",

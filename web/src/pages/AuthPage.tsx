@@ -110,8 +110,8 @@ export function AuthPage() {
             <Zap size={13} /> Free-to-Play Neon Word Battles
           </div>
           <h1 className="font-display" style={{ fontSize: '1.85rem', marginBottom: 6 }}>
-            <span className="text-cyan">WORD RUSH</span>{' '}
-            <span className="text-magenta">ARENA</span>
+            <span className="text-cyan">ZYP</span>
+            <span className="text-magenta">WORD</span>
           </h1>
           <p className="text-muted" style={{ fontSize: '0.9rem' }}>
             2–10 Player Real-Time Multiplayer • Virtual Coins &amp; XP Only
