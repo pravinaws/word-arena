@@ -785,6 +785,9 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
   };
 
   const unreadCount = notifications.filter((n) => n.unread).length;
+  const isPlayingFullscreenGame = Boolean(
+    (tab === 'arena' && lobbyBoard) || (tab === 'puzzle' && androidGameMode !== 'catalog'),
+  );
 
   return (
     <div
@@ -1512,7 +1515,8 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
           ) : (
             /* 2. AUTHENTICATED ANDROID APP BODY — Full-Screen Scrollable UI + Floating Transparent HUD */
             <div style={{ position: 'relative', flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              {/* Floating Sticky Transparent 2027 AAA Top HUD (locked in place on mobile) */}
+              {/* Floating Sticky Transparent 2027 AAA Top HUD (hidden during full-screen gameplay so zero overlap) */}
+              {!isPlayingFullscreenGame && (
               <div
                 style={{
                   position: fullScreenMobile ? 'fixed' : 'absolute',
@@ -1648,14 +1652,17 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                   </div>
                 </div>
               </div>
+              )}
 
               {/* Full-Screen Scrollable Screen Body (scrolls freely behind transparent HUD) */}
               <div
                 style={{
                   position: 'absolute',
                   inset: 0,
-                  overflowY: 'auto',
-                  padding: fullScreenMobile
+                  overflowY: isPlayingFullscreenGame ? 'hidden' : 'auto',
+                  padding: isPlayingFullscreenGame
+                    ? 0
+                    : fullScreenMobile
                     ? 'calc(94px + env(safe-area-inset-top, 0px)) 14px calc(86px + env(safe-area-inset-bottom, 0px))'
                     : '94px 14px 82px',
                   display: 'flex',
@@ -4205,7 +4212,8 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                 )}
               </div>
 
-              {/* Floating Sticky 4-Tab Bottom Navigation Bar (locked to bottom on mobile) */}
+              {/* Floating Sticky 4-Tab Bottom Navigation Bar (hidden during full-screen gameplay) */}
+              {!isPlayingFullscreenGame && (
               <div
                 style={{
                   position: fullScreenMobile ? 'fixed' : 'absolute',
@@ -4263,6 +4271,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                   );
                 })}
               </div>
+              )}
             </div>
           )}
         </div>
