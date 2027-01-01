@@ -249,8 +249,6 @@ export function HomeDashboard({ onNavigate }: { onNavigate: (tab: string) => voi
           position: 'relative',
           overflow: 'hidden',
           width: '100%',
-          borderRadius: 22,
-          padding: '20px 24px',
           textAlign: 'left',
           cursor: 'pointer',
           minHeight: 192,
