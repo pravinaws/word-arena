@@ -43,14 +43,26 @@ fun TransparentGamingTopHud(
     onOpenProfile: () -> Unit,
     onOpenNotifications: () -> Unit,
 ) {
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.Transparent)
             .padding(horizontal = 14.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top,
     ) {
+        // Top-Center Subtle Watermark ZYPWORD Logo
+        Text(
+            text = "ZYPWORD",
+            color = NeonCyan.copy(alpha = 0.48f),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 2.sp,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
+        ) {
         // Left: Avatar + tiny username + small level/trophies
         Row(
             modifier = Modifier.clickable { onOpenProfile() },
@@ -90,6 +102,7 @@ fun TransparentGamingTopHud(
                 HudPill("⚡ $lives", NeonGreen, onOpenWallet)
                 HudPill("🔔", NeonCyan, onOpenNotifications)
             }
+        }
         }
     }
 }

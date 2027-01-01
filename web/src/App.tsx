@@ -151,10 +151,30 @@ function ArenaAppShell() {
           background: 'transparent',
           border: 'none',
           boxShadow: 'none',
-          padding: '8px 4px 10px',
+          padding: '18px 4px 10px',
           pointerEvents: 'none',
         }}
       >
+        {/* Top-Center Subtle Watermark ZYPWORD Logo */}
+        <div
+          className="font-display"
+          style={{
+            position: 'absolute',
+            top: 2,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            fontSize: '0.72rem',
+            fontWeight: 900,
+            letterSpacing: '0.24em',
+            opacity: 0.45,
+            pointerEvents: 'none',
+            whiteSpace: 'nowrap',
+            textShadow: '0 0 12px rgba(54,229,255,0.45)',
+          }}
+        >
+          <span className="text-cyan">ZYP</span>
+          <span className="text-magenta">WORD</span>
+        </div>
         {/* Left: Compact Avatar + very small username + small Level • Trophies */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', flexShrink: 0, pointerEvents: 'auto' }} onClick={() => setTab('home')}>
           <div

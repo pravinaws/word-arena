@@ -1377,7 +1377,27 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                   pointerEvents: 'none',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                <div style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                  {/* Top-Center Subtle Watermark ZYPWORD Logo */}
+                  <div
+                    className="font-display"
+                    style={{
+                      position: 'absolute',
+                      top: 2,
+                      left: '50%',
+                      transform: 'translateX(-50%)',
+                      fontSize: '0.68rem',
+                      fontWeight: 900,
+                      letterSpacing: '0.2em',
+                      opacity: 0.48,
+                      pointerEvents: 'none',
+                      whiteSpace: 'nowrap',
+                      textShadow: '0 0 12px rgba(54,229,255,0.45)',
+                    }}
+                  >
+                    <span className="text-cyan">ZYP</span>
+                    <span className="text-magenta">WORD</span>
+                  </div>
                   {/* Left: Avatar + very small username + small Level • Trophies */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer', pointerEvents: 'auto' }} onClick={() => setTab('settings')}>
                     <div
