@@ -2190,9 +2190,9 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                             style={{
                               position: fullScreenMobile ? 'fixed' : 'absolute',
                               inset: 0,
-                              zIndex: 55,
+                              zIndex: 75,
                               background: 'radial-gradient(circle at 20% 10%, rgba(119,59,255,0.28), transparent 45%), #090B1A',
-                              padding: fullScreenMobile ? 'calc(14px + env(safe-area-inset-top, 0px)) 14px calc(16px + env(safe-area-inset-bottom, 0px))' : '14px',
+                              padding: fullScreenMobile ? 'calc(16px + env(safe-area-inset-top, 0px)) 14px calc(16px + env(safe-area-inset-bottom, 0px))' : '14px',
                               display: 'flex',
                               flexDirection: 'column',
                               justifyContent: 'space-between',
@@ -2200,33 +2200,40 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                               overflowY: 'auto',
                             }}
                           >
-                            {/* Full-Screen Top Bar */}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                              <button
-                                type="button"
-                                className="btn-ghost"
-                                title="Leave Game"
-                                style={{ padding: '6px 9px', borderColor: '#FF5268', color: '#ff8a9b' }}
-                                onClick={leaveAndroidLobby}
-                              >
-                                <ArrowLeft size={14} />
-                              </button>
-                              <div style={{ textAlign: 'center' }}>
-                                <div className="font-display text-gold" style={{ fontSize: '0.8rem' }}>
-                                  🏆 WIN {Math.floor((activeLobby.prizePoolCoins || (activeLobby.entryFeeCoins || 0) * (activeLobby.maxPlayers || 3)) * 0.7).toLocaleString()}C
+                            {/* Full-Screen 2-Column Top Bar (Left: Back + Player/Prize, Right: Coins + Words Solved) */}
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', gap: 10, paddingBottom: 8, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                                <button
+                                  type="button"
+                                  className="btn-ghost"
+                                  title="Leave Game"
+                                  style={{ padding: '6px 9px', borderColor: '#FF5268', color: '#ff8a9b', flexShrink: 0 }}
+                                  onClick={leaveAndroidLobby}
+                                >
+                                  <ArrowLeft size={14} />
+                                </button>
+                                <div style={{ minWidth: 0, lineHeight: 1.2 }}>
+                                  <div className="font-display text-gold" style={{ fontSize: '0.78rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                    🏆 WIN {Math.floor((activeLobby.prizePoolCoins || (activeLobby.entryFeeCoins || 0) * (activeLobby.maxPlayers || 3)) * 0.7).toLocaleString()}C
+                                  </div>
+                                  <div className="text-muted" style={{ fontSize: '0.64rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                    @{user.username} • {activeLobby.roomCode}
+                                  </div>
                                 </div>
+                              </div>
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
+                                <span className="font-display text-gold" style={{ fontSize: '0.72rem' }}>
+                                  🪙 {user.coinBalance.toLocaleString()} • <span className="text-green">{lobbyCorrectWords.length}/{lobbyBoard.words?.length || 0}</span>
+                                </span>
                                 {(() => {
                                   const aw = lobbyBoard.words?.find((w: any) => w.id === lobbySelWordId) || lobbyBoard.words?.[0];
                                   return aw?.anagramHint ? (
-                                    <div style={{ fontSize: '0.68rem', color: '#36E5FF', fontWeight: 800, letterSpacing: '0.12em' }}>
+                                    <div style={{ fontSize: '0.64rem', color: '#36E5FF', fontWeight: 800, letterSpacing: '0.1em' }}>
                                       🔤 {aw.anagramHint}
                                     </div>
                                   ) : null;
                                 })()}
                               </div>
-                              <span className="badge-pill" style={{ background: 'rgba(41,230,140,0.18)', color: '#29E68C', fontSize: '0.66rem' }}>
-                                {lobbyCorrectWords.length}/{lobbyBoard.words?.length || 0}
-                              </span>
                             </div>
 
                             {/* Private Synchronized Grid (Full-Screen Centered) */}
@@ -2630,9 +2637,9 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                         style={{
                           position: fullScreenMobile ? 'fixed' : 'absolute',
                           inset: 0,
-                          zIndex: 55,
+                          zIndex: 75,
                           background: 'radial-gradient(circle at 20% 10%, rgba(119,59,255,0.28), transparent 45%), #090B1A',
-                          padding: fullScreenMobile ? 'calc(14px + env(safe-area-inset-top, 0px)) 14px calc(16px + env(safe-area-inset-bottom, 0px))' : '14px',
+                          padding: fullScreenMobile ? 'calc(16px + env(safe-area-inset-top, 0px)) 14px calc(16px + env(safe-area-inset-bottom, 0px))' : '14px',
                           display: 'flex',
                           flexDirection: 'column',
                           justifyContent: 'space-between',
@@ -2640,20 +2647,27 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                           overflowY: 'auto',
                         }}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', gap: 8, paddingBottom: 8, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                             <button
                               type="button"
                               className="btn-ghost"
                               title="Back to Home"
-                              style={{ padding: '5px 8px' }}
+                              style={{ padding: '6px 9px', flexShrink: 0 }}
                               onClick={() => setTab('home')}
                             >
                               <ArrowLeft size={14} />
                             </button>
-                            <span className="font-display text-cyan" style={{ fontSize: '0.8rem' }}>
-                              L{cwBoard.levelNumber}
-                            </span>
+                            <div style={{ minWidth: 0, lineHeight: 1.2 }}>
+                              <div className="font-display text-cyan" style={{ fontSize: '0.8rem' }}>
+                                🎨 CROSSWORD L{cwBoard.levelNumber}
+                              </div>
+                              <div className="text-muted" style={{ fontSize: '0.64rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                @{user.username} • 🪙 {user.coinBalance.toLocaleString()}
+                              </div>
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
                             <button
                               type="button"
                               onClick={() => {
@@ -2664,7 +2678,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: 3,
-                                padding: '2px 6px',
+                                padding: '3px 7px',
                                 borderRadius: 999,
                                 fontSize: '0.64rem',
                                 fontWeight: 800,
@@ -2889,7 +2903,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                         style={{
                           position: fullScreenMobile ? 'fixed' : 'absolute',
                           inset: 0,
-                          zIndex: 55,
+                          zIndex: 75,
                           background: 'radial-gradient(circle at 50% 15%, rgba(255,46,151,0.22), rgba(119,59,255,0.18) 48%, #090B1A 88%)',
                           padding: fullScreenMobile ? 'calc(16px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px))' : '16px',
                           display: 'flex',
@@ -2899,16 +2913,22 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                           overflowY: 'auto',
                         }}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <button type="button" className="btn-ghost" style={{ padding: '6px 10px', fontSize: '0.74rem' }} onClick={() => setAndroidGameMode('catalog')}>
-                            <ArrowLeft size={14} /> Games
-                          </button>
-                          <div className="font-display text-cyan" style={{ fontSize: '0.9rem' }}>
-                            ⚡ LEVEL {stagePuzzle.stage}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', gap: 10, paddingBottom: 8, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                            <button type="button" className="btn-ghost" style={{ padding: '6px 9px', fontSize: '0.74rem', flexShrink: 0 }} onClick={() => setAndroidGameMode('catalog')}>
+                              <ArrowLeft size={14} />
+                            </button>
+                            <div style={{ minWidth: 0, lineHeight: 1.2 }}>
+                              <div className="font-display text-cyan" style={{ fontSize: '0.84rem' }}>⚡ WORD RUSH • L{stagePuzzle.stage}</div>
+                              <div className="text-muted" style={{ fontSize: '0.64rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                @{user.username} • {stagePuzzle.tierName}
+                              </div>
+                            </div>
                           </div>
-                          <span className="badge-pill" style={{ background: 'rgba(255,202,87,0.18)', color: 'var(--neon-gold)', fontSize: '0.64rem' }}>
-                            {stagePuzzle.tierName}
-                          </span>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
+                            <span className="font-display text-gold" style={{ fontSize: '0.74rem' }}>🪙 {user.coinBalance.toLocaleString()}</span>
+                            <span className="text-cyan" style={{ fontSize: '0.62rem', fontWeight: 700 }}>💎 {user.gemBalance ?? 50} • ⚡ {user.playChances ?? 5}</span>
+                          </div>
                         </div>
 
                         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18, textAlign: 'center' }}>
@@ -2985,7 +3005,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                         style={{
                           position: fullScreenMobile ? 'fixed' : 'absolute',
                           inset: 0,
-                          zIndex: 55,
+                          zIndex: 75,
                           background: 'radial-gradient(circle at 50% 15%, rgba(255,202,87,0.2), rgba(119,59,255,0.2) 48%, #090B1A 88%)',
                           padding: fullScreenMobile ? 'calc(16px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px))' : '16px',
                           display: 'flex',
@@ -2995,14 +3015,20 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                           overflowY: 'auto',
                         }}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <button type="button" className="btn-ghost" style={{ padding: '6px 10px', fontSize: '0.74rem' }} onClick={() => setAndroidGameMode('catalog')}>
-                            <ArrowLeft size={14} /> Games
-                          </button>
-                          <div className="font-display text-gold" style={{ fontSize: '0.9rem' }}>🌟 DAILY SURGE</div>
-                          <span className="badge-pill" style={{ background: 'rgba(41,230,140,0.18)', color: 'var(--neon-green)', fontSize: '0.64rem' }}>
-                            BONUS
-                          </span>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', gap: 10, paddingBottom: 8, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                            <button type="button" className="btn-ghost" style={{ padding: '6px 9px', fontSize: '0.74rem', flexShrink: 0 }} onClick={() => setAndroidGameMode('catalog')}>
+                              <ArrowLeft size={14} />
+                            </button>
+                            <div style={{ minWidth: 0, lineHeight: 1.2 }}>
+                              <div className="font-display text-gold" style={{ fontSize: '0.84rem' }}>🌟 DAILY SURGE</div>
+                              <div className="text-muted" style={{ fontSize: '0.64rem' }}>@{user.username} • Bonus Coins</div>
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
+                            <span className="font-display text-gold" style={{ fontSize: '0.74rem' }}>🪙 {user.coinBalance.toLocaleString()}</span>
+                            <span className="text-cyan" style={{ fontSize: '0.62rem', fontWeight: 700 }}>💎 {user.gemBalance ?? 50}</span>
+                          </div>
                         </div>
 
                         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18, textAlign: 'center' }}>
@@ -3063,7 +3089,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                         style={{
                           position: fullScreenMobile ? 'fixed' : 'absolute',
                           inset: 0,
-                          zIndex: 55,
+                          zIndex: 75,
                           background: 'radial-gradient(circle at 50% 15%, rgba(54,229,255,0.2), rgba(37,99,235,0.18) 48%, #090B1A 88%)',
                           padding: fullScreenMobile ? 'calc(16px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px))' : '16px',
                           display: 'flex',
@@ -3073,14 +3099,20 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                           overflowY: 'auto',
                         }}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <button type="button" className="btn-ghost" style={{ padding: '6px 10px', fontSize: '0.74rem' }} onClick={() => setAndroidGameMode('catalog')}>
-                            <ArrowLeft size={14} /> Games
-                          </button>
-                          <div className="font-display text-cyan" style={{ fontSize: '0.9rem' }}>🔗 WORD CHAIN</div>
-                          <span className="badge-pill" style={{ background: 'rgba(41,230,140,0.18)', color: 'var(--neon-green)', fontSize: '0.68rem' }}>
-                            CHAIN {chainWords.length}
-                          </span>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', gap: 10, paddingBottom: 8, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                            <button type="button" className="btn-ghost" style={{ padding: '6px 9px', fontSize: '0.74rem', flexShrink: 0 }} onClick={() => setAndroidGameMode('catalog')}>
+                              <ArrowLeft size={14} />
+                            </button>
+                            <div style={{ minWidth: 0, lineHeight: 1.2 }}>
+                              <div className="font-display text-cyan" style={{ fontSize: '0.84rem' }}>🔗 WORD CHAIN</div>
+                              <div className="text-muted" style={{ fontSize: '0.64rem' }}>@{user.username} • Chain {chainWords.length}</div>
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
+                            <span className="font-display text-gold" style={{ fontSize: '0.74rem' }}>🪙 {user.coinBalance.toLocaleString()}</span>
+                            <span className="text-green" style={{ fontSize: '0.62rem', fontWeight: 800 }}>CHAIN {chainWords.length}</span>
+                          </div>
                         </div>
 
                         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, textAlign: 'center' }}>
@@ -3152,7 +3184,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                         style={{
                           position: fullScreenMobile ? 'fixed' : 'absolute',
                           inset: 0,
-                          zIndex: 55,
+                          zIndex: 75,
                           background: 'radial-gradient(circle at 50% 15%, rgba(119,59,255,0.24), rgba(41,230,140,0.14) 50%, #090B1A 88%)',
                           padding: fullScreenMobile ? 'calc(16px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px))' : '16px',
                           display: 'flex',
@@ -3162,14 +3194,20 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                           overflowY: 'auto',
                         }}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <button type="button" className="btn-ghost" style={{ padding: '6px 10px', fontSize: '0.74rem' }} onClick={() => setAndroidGameMode('catalog')}>
-                            <ArrowLeft size={14} /> Games
-                          </button>
-                          <div className="font-display text-cyan" style={{ fontSize: '0.9rem' }}>🧩 MISSING LETTER</div>
-                          <span className="badge-pill" style={{ background: 'rgba(255,202,87,0.18)', color: 'var(--neon-gold)', fontSize: '0.68rem' }}>
-                            {missingScore} PTS
-                          </span>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', gap: 10, paddingBottom: 8, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                            <button type="button" className="btn-ghost" style={{ padding: '6px 9px', fontSize: '0.74rem', flexShrink: 0 }} onClick={() => setAndroidGameMode('catalog')}>
+                              <ArrowLeft size={14} />
+                            </button>
+                            <div style={{ minWidth: 0, lineHeight: 1.2 }}>
+                              <div className="font-display text-cyan" style={{ fontSize: '0.84rem' }}>🧩 MISSING LETTER</div>
+                              <div className="text-muted" style={{ fontSize: '0.64rem' }}>@{user.username}</div>
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
+                            <span className="font-display text-gold" style={{ fontSize: '0.74rem' }}>🪙 {user.coinBalance.toLocaleString()}</span>
+                            <span className="text-green" style={{ fontSize: '0.62rem', fontWeight: 800 }}>{missingScore} PTS</span>
+                          </div>
                         </div>
 
                         {(() => {
