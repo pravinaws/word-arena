@@ -1,0 +1,14 @@
+{
+  "name": "zypword",
+  "version": "1.0.0",
+  "description": "ZypWord — Cross-Platform Multiplayer Word & Crossword Arena",
+  "private": true,
+  "main": "backend/dist/main.js",
+  "scripts": {
+    "build": "npm --prefix backend install && npm --prefix backend run build && npm --prefix web install && npm --prefix web run build",
+    "start": "node backend/dist/main.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
