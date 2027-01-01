@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import { PICTURE_VOCABULARY, VocabEntry } from './vocabulary';
 
 export type Direction = 'H' | 'V';
@@ -82,8 +83,8 @@ function shuffleWithRng<T>(arr: T[], rng: () => number): T[] {
   return copy;
 }
 
-// Ring buffer of recently used words so words never repeat back-to-back while playing
-const RECENT_WORDS_LIMIT = 45;
+// Large ring buffer of recently used words (180) so across 10,000+ players words repeat very rarely
+const RECENT_WORDS_LIMIT = 180;
 const recentlyUsedWords: string[] = [];
 
 function recordUsedWords(words: string[]) {
@@ -114,8 +115,8 @@ export function generateAutomaticCrossword(
   seedOffset = 0,
 ): GeneratedCrossword {
   const spec = getCrosswordDifficulty(levelNumber);
-  const liveEntropy = Math.floor(Math.random() * 100000);
-  const rng = mulberry32(levelNumber * 7919 + seedOffset * 104729 + liveEntropy + 1337);
+  const cryptoEntropy = randomBytes(4).readUInt32BE(0);
+  const rng = mulberry32((levelNumber * 7919 + seedOffset * 104729 + cryptoEntropy) >>> 0);
 
   let pool = PICTURE_VOCABULARY.filter(
     (v) => v.word.length >= spec.minLen && v.word.length <= spec.maxLen,

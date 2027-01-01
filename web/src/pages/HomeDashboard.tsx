@@ -238,6 +238,67 @@ export function HomeDashboard({ onNavigate }: { onNavigate: (tab: string) => voi
         </div>
       </div>
 
+      {/* Animated Coin-Earning Live Lobby Feature Card */}
+      <button
+        type="button"
+        onClick={() => {
+          soundEngine.coinEarn();
+          onNavigate('multiplayer');
+        }}
+        style={{
+          position: 'relative',
+          overflow: 'hidden',
+          width: '100%',
+          borderRadius: 22,
+          padding: '20px 24px',
+          textAlign: 'left',
+          cursor: 'pointer',
+          background: 'linear-gradient(135deg, #1E296B, #5B21B6 55%, #0F766E)',
+          border: '2px solid #FFCA57',
+          boxShadow: '0 12px 32px rgba(255, 202, 87, 0.25), inset 0 1px 0 rgba(255,255,255,0.28)',
+          color: '#fff',
+        }}
+      >
+        {[
+          { left: '10%', delay: '0s', icon: '🪙' },
+          { left: '28%', delay: '0.4s', icon: '🪙' },
+          { left: '48%', delay: '0.15s', icon: '💎' },
+          { left: '68%', delay: '0.65s', icon: '🪙' },
+          { left: '84%', delay: '0.3s', icon: '🪙' },
+          { left: '94%', delay: '0.8s', icon: '✨' },
+        ].map((c, idx) => (
+          <span
+            key={`web-lob-coin-${idx}`}
+            className="coin-float"
+            style={{
+              left: c.left,
+              bottom: 6,
+              animationDelay: c.delay,
+              fontSize: '1.35rem',
+              filter: 'drop-shadow(0 0 10px rgba(255,202,87,0.85))',
+            }}
+          >
+            {c.icon}
+          </span>
+        ))}
+        <div style={{ position: 'relative', zIndex: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+          <div>
+            <div style={{ fontSize: '0.72rem', color: '#FFCA57', fontWeight: 900, letterSpacing: '0.1em' }}>
+              🔥 LIVE MULTIPLAYER CROSSWORD LOBBIES ({openMatches.length || 5} LIVE)
+            </div>
+            <div className="font-display" style={{ fontSize: '1.3rem', margin: '4px 0' }}>
+              ENTER LIVE LOBBY &amp; EARN COINS
+            </div>
+            <div style={{ fontSize: '0.82rem', color: '#D8E4FF' }}>
+              3–10 Players • Custom Entry up to 5,00,000 Coins • Instant Winner Payout
+            </div>
+          </div>
+          <span className="btn-neon btn-gold" style={{ pointerEvents: 'none' }}>
+            Enter Lobby →
+          </span>
+        </div>
+      </button>
+
       {/* 4 Unique Game Mode Cards (zero duplicates with Home/Wallet nav) */}
       <div className="grid-4">
         {[

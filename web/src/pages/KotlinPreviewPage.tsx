@@ -1599,6 +1599,81 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                       </div>
                     </div>
 
+                    {/* Animated Coin-Earning Live Lobby Card on Home */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.coinEarn();
+                        setTab('arena');
+                      }}
+                      style={{
+                        position: 'relative',
+                        overflow: 'hidden',
+                        width: '100%',
+                        borderRadius: 18,
+                        padding: '15px 14px',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        background: 'linear-gradient(135deg, #1E296B, #5B21B6 55%, #0F766E)',
+                        border: '2px solid #FFCA57',
+                        boxShadow: '0 8px 26px rgba(255, 202, 87, 0.28), inset 0 1px 0 rgba(255,255,255,0.28)',
+                        color: '#fff',
+                      }}
+                    >
+                      {/* Animated Rising Earning Coins inside Lobby Card */}
+                      {[
+                        { left: '14%', delay: '0s', icon: '🪙' },
+                        { left: '34%', delay: '0.45s', icon: '🪙' },
+                        { left: '56%', delay: '0.2s', icon: '💎' },
+                        { left: '76%', delay: '0.7s', icon: '🪙' },
+                        { left: '90%', delay: '0.35s', icon: '🪙' },
+                      ].map((c, idx) => (
+                        <span
+                          key={`lob-coin-${idx}`}
+                          className="coin-float"
+                          style={{
+                            left: c.left,
+                            bottom: 4,
+                            animationDelay: c.delay,
+                            fontSize: '1.15rem',
+                            filter: 'drop-shadow(0 0 8px rgba(255,202,87,0.85))',
+                          }}
+                        >
+                          {c.icon}
+                        </span>
+                      ))}
+                      <div style={{ position: 'relative', zIndex: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                        <div>
+                          <div style={{ fontSize: '0.62rem', color: '#FFCA57', fontWeight: 900, letterSpacing: '0.1em' }}>
+                            🔥 LIVE MULTIPLAYER LOBBIES ({openLobbies.length} OPEN)
+                          </div>
+                          <div className="font-display" style={{ fontSize: '1.02rem', margin: '3px 0' }}>
+                            ENTER LOBBY &amp; WIN COINS
+                          </div>
+                          <div style={{ fontSize: '0.66rem', color: '#D8E4FF' }}>
+                            3–10 Players • Up to 5,00,000C Entry • Instant Payout
+                          </div>
+                        </div>
+                        <div
+                          style={{
+                            width: 42,
+                            height: 42,
+                            borderRadius: 14,
+                            background: 'linear-gradient(160deg, #FFD66B, #F59E0B)',
+                            color: '#1A1002',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontWeight: 900,
+                            flexShrink: 0,
+                            boxShadow: '0 4px 0 #9A4E04',
+                          }}
+                        >
+                          <Play size={18} />
+                        </div>
+                      </div>
+                    </button>
+
                     {/* 2. 4 Unique 3D Game Mode Cards */}
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
                       <button
@@ -2748,43 +2823,56 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                       </div>
                     )}
 
-                    {/* 6. ALL 10 GAME MODES CATALOG INSIDE ANDROID */}
+                    {/* 6. BEAUTIFIED 2027 AAA ALL 10 GAME MODES CATALOG INSIDE MOBILE / KOTLIN */}
                     {androidGameMode === 'catalog' && (
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                        {[
-                          { icon: '🎨', title: 'Picture Crossword', mode: 'crossword' as const },
-                          { icon: '⚡', title: 'Word Rush (10K)', mode: 'stage' as const },
-                          { icon: '🔗', title: 'Word Chain', mode: 'chain' as const },
-                          { icon: '🧩', title: 'Missing Letter', mode: 'missing' as const },
-                          { icon: '🌟', title: 'Daily Brain Test', mode: 'daily' as const },
-                          { icon: '🚀', title: 'Speed Battle', mode: 'arena' as const },
-                          { icon: '🔍', title: 'Mystery Word', mode: 'stage' as const },
-                          { icon: '🧠', title: 'Brain Arena', mode: 'arena' as const },
-                          { icon: '🛡️', title: 'Team Challenge', mode: 'arena' as const },
-                          { icon: '🏆', title: 'Tournament', mode: 'arena' as const },
-                        ].map((g) => (
-                          <button
-                            key={g.title}
-                            type="button"
-                            onClick={() => {
-                              soundEngine.click();
-                              if (g.mode === 'arena') setTab('arena');
-                              else setAndroidGameMode(g.mode);
-                            }}
-                            style={{
-                              padding: '10px 8px',
-                              borderRadius: 12,
-                              background: '#121A36',
-                              border: '1px solid rgba(54,229,255,0.28)',
-                              color: '#fff',
-                              textAlign: 'left',
-                              cursor: 'pointer',
-                            }}
-                          >
-                            <div style={{ fontSize: '1.15rem' }}>{g.icon}</div>
-                            <div style={{ fontWeight: 700, fontSize: '0.72rem', marginTop: 3 }}>{g.title}</div>
-                          </button>
-                        ))}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span className="font-display text-cyan" style={{ fontSize: '0.78rem' }}>🎮 ALL 10 ARENA GAMES</span>
+                          <span className="badge-pill" style={{ background: 'rgba(255,202,87,0.18)', color: 'var(--neon-gold)', fontSize: '0.58rem' }}>
+                            HARD &amp; PRO MODES
+                          </span>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+                          {[
+                            { icon: '🎨', title: 'Crossword', sub: 'Anagrams • Hard', live: '184', tile: 'tile-gold', mode: 'crossword' as const },
+                            { icon: '⚡', title: 'Word Rush', sub: '10,000 Levels', live: '312', tile: 'tile-purple', mode: 'stage' as const },
+                            { icon: '🔗', title: 'Word Chain', sub: 'Speed Combo', live: '96', tile: 'tile-blue', mode: 'chain' as const },
+                            { icon: '🧩', title: 'Missing Letter', sub: 'Reflex Drill', live: '74', tile: 'tile-green', mode: 'missing' as const },
+                            { icon: '🌟', title: 'Daily Brain', sub: 'Bonus Coins', live: '220', tile: 'tile-gold', mode: 'daily' as const },
+                            { icon: '🚀', title: 'Speed Battle', sub: '3–10 Live MP', live: '148', tile: 'tile-blue', mode: 'arena' as const },
+                            { icon: '🔍', title: 'Mystery Word', sub: 'Hard Clues', live: '88', tile: 'tile-purple', mode: 'stage' as const },
+                            { icon: '🧠', title: 'Brain Arena', sub: 'Elite Tier', live: '115', tile: 'tile-green', mode: 'arena' as const },
+                            { icon: '🛡️', title: 'Team Clash', sub: 'Squad Battle', live: '64', tile: 'tile-blue', mode: 'arena' as const },
+                            { icon: '🏆', title: 'Tournament', sub: 'Mega Prize', live: '290', tile: 'tile-gold', mode: 'arena' as const },
+                          ].map((g) => (
+                            <button
+                              key={g.title}
+                              type="button"
+                              className={`game-tile-3d ${g.tile}`}
+                              onClick={() => {
+                                soundEngine.click();
+                                if (g.mode === 'arena') setTab('arena');
+                                else setAndroidGameMode(g.mode);
+                              }}
+                              style={{
+                                padding: '12px 10px',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 4,
+                                textAlign: 'left',
+                              }}
+                            >
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                                <span style={{ fontSize: '1.35rem', lineHeight: 1 }}>{g.icon}</span>
+                                <span style={{ fontSize: '0.56rem', fontWeight: 900, padding: '2px 5px', borderRadius: 999, background: 'rgba(0,0,0,0.28)', color: '#fff' }}>
+                                  ● {g.live}
+                                </span>
+                              </div>
+                              <div className="font-display" style={{ fontSize: '0.76rem', fontWeight: 900, marginTop: 2 }}>{g.title}</div>
+                              <div style={{ fontSize: '0.6rem', opacity: 0.9, fontWeight: 700 }}>{g.sub}</div>
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </>
