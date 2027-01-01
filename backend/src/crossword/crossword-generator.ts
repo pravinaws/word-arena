@@ -385,6 +385,15 @@ export function toClientCrosswordBoard(puzzleId: string, board: GeneratedCrosswo
     }
   }
 
+  // Compute exact remaining letter counts ONLY for non-prefilled (empty) cells
+  const letterCounts: Record<string, number> = {};
+  for (const c of board.cells) {
+    const ck = `${c.row},${c.col}`;
+    if (prefilledCells[ck]) continue;
+    letterCounts[c.letter] = (letterCounts[c.letter] || 0) + 1;
+  }
+  const remainingLetterBank = shuffleWithRng(Object.keys(letterCounts), rng);
+
   return {
     puzzleId,
     levelNumber: board.levelNumber,
@@ -392,7 +401,8 @@ export function toClientCrosswordBoard(puzzleId: string, board: GeneratedCrosswo
     cols: board.cols,
     difficultyLabel: board.difficultyLabel,
     timeLimitSec: board.timeLimitSec,
-    letterBank: board.letterBank,
+    letterBank: remainingLetterBank,
+    letterCounts,
     prefilledCells,
     words: board.words.map((w, idx) => ({
       id: w.id,

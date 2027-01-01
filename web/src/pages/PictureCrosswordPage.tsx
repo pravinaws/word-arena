@@ -20,6 +20,7 @@ import { soundEngine } from '../lib/sound';
 import { useAuth } from '../context/AuthContext';
 import { WinnerPopup, WinnerPopupData } from '../components/WinnerPopup';
 import { NoPlayChanceModal } from '../components/NoPlayChanceModal';
+import { CrosswordLetterBank } from '../components/CrosswordLetterBank';
 
 interface ClientWord {
   id: string;
@@ -49,6 +50,8 @@ interface ClientCrosswordBoard {
   difficultyLabel: string;
   timeLimitSec: number;
   letterBank: string[];
+  letterCounts?: Record<string, number>;
+  prefilledCells?: Record<string, string>;
   words: ClientWord[];
   cells: ClientCell[];
   intersectionCount: number;
@@ -234,19 +237,33 @@ export function PictureCrosswordPage() {
     if (!selectedCell || !board) return;
     const ch = letter.toUpperCase().replace(/[^A-Z]/g, '');
     if (!ch) return;
+    const prefilled = board.prefilledCells || {};
+    let targetCell = selectedCell;
+    const curKey = `${targetCell.row},${targetCell.col}`;
+    if (prefilled[curKey] && activeWord) {
+      const wCells = getWordCells(activeWord);
+      const nextEditable = wCells.find((c) => !prefilled[`${c.row},${c.col}`] && !entries[`${c.row},${c.col}`]);
+      if (nextEditable) targetCell = nextEditable;
+      else return;
+    } else if (prefilled[curKey]) {
+      return;
+    }
     soundEngine.click();
-    const k = `${selectedCell.row},${selectedCell.col}`;
+    const k = `${targetCell.row},${targetCell.col}`;
     const nextEntries = { ...entries, [k]: ch[0] };
     setEntries(nextEntries);
 
-    // Auto-advance to next cell in active word
+    // Auto-advance to next non-prefilled cell in active word
     if (activeWord) {
       const wCells = getWordCells(activeWord);
       const pos = wCells.findIndex(
-        (c) => c.row === selectedCell.row && c.col === selectedCell.col,
+        (c) => c.row === targetCell.row && c.col === targetCell.col,
       );
-      if (pos >= 0 && pos < wCells.length - 1) {
-        setSelectedCell(wCells[pos + 1]);
+      for (let i = pos + 1; i < wCells.length; i++) {
+        if (!prefilled[`${wCells[i].row},${wCells[i].col}`]) {
+          setSelectedCell(wCells[i]);
+          break;
+        }
       }
 
       // Auto-check word when all its cells are filled (Solo mode)
@@ -274,9 +291,10 @@ export function PictureCrosswordPage() {
   };
 
   const deleteLetter = () => {
-    if (!selectedCell) return;
+    if (!selectedCell || !board) return;
+    const prefilled = board.prefilledCells || {};
     const k = `${selectedCell.row},${selectedCell.col}`;
-    if (entries[k]) {
+    if (entries[k] && !prefilled[k]) {
       const next = { ...entries };
       delete next[k];
       setEntries(next);
@@ -287,12 +305,17 @@ export function PictureCrosswordPage() {
       const pos = wCells.findIndex(
         (c) => c.row === selectedCell.row && c.col === selectedCell.col,
       );
-      if (pos > 0) {
-        const prev = wCells[pos - 1];
-        setSelectedCell(prev);
-        const next = { ...entries };
-        delete next[`${prev.row},${prev.col}`];
-        setEntries(next);
+      for (let i = pos - 1; i >= 0; i--) {
+        const prevKey = `${wCells[i].row},${wCells[i].col}`;
+        if (!prefilled[prevKey]) {
+          setSelectedCell(wCells[i]);
+          if (entries[prevKey]) {
+            const next = { ...entries };
+            delete next[prevKey];
+            setEntries(next);
+          }
+          break;
+        }
       }
     }
   };
@@ -834,27 +857,14 @@ export function PictureCrosswordPage() {
                 </button>
               </div>
               {showLetterBank && (
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginBottom: 16 }}>
-                  {board.letterBank.map((ch, idx) => (
-                    <button
-                      key={`${ch}-${idx}`}
-                      type="button"
-                      className="letter-tile"
-                      style={{ width: 42, height: 44, fontSize: '1.05rem' }}
-                      onClick={() => enterLetter(ch)}
-                    >
-                      {ch}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    style={{ height: 44, padding: '0 12px', fontSize: '0.78rem' }}
-                    onClick={deleteLetter}
-                  >
-                    ⌫ Del
-                  </button>
-                </div>
+                <CrosswordLetterBank
+                  letterBank={board.letterBank}
+                  letterCounts={board.letterCounts}
+                  entries={entries}
+                  prefilledCells={board.prefilledCells}
+                  onPickLetter={enterLetter}
+                  onBackspace={deleteLetter}
+                />
               )}
 
               <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>

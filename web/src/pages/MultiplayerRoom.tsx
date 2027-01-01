@@ -18,6 +18,7 @@ import { apiRequest } from '../lib/api';
 import { soundEngine } from '../lib/sound';
 import { useAuth } from '../context/AuthContext';
 import { WinnerPopup, WinnerPopupData } from '../components/WinnerPopup';
+import { CrosswordLetterBank } from '../components/CrosswordLetterBank';
 import { NoPlayChanceModal } from '../components/NoPlayChanceModal';
 
 export function MultiplayerRoom() {
@@ -677,31 +678,42 @@ export function MultiplayerRoom() {
             </div>
           ) : (
             <>
-              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 7, marginBottom: 14 }}>
-                {(board.letterBank || []).map((ch: string, idx: number) => (
-                  <button
-                    key={`${ch}-${idx}`}
-                    type="button"
-                    className="letter-tile"
-                    style={{ width: 42, height: 44, fontSize: '1rem' }}
-                    onClick={() => enterLetter(ch)}
-                  >
-                    {ch}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  onClick={() => {
-                    if (!selCell) return;
+              <CrosswordLetterBank
+                letterBank={board.letterBank || []}
+                letterCounts={board.letterCounts}
+                entries={entries}
+                prefilledCells={board.prefilledCells}
+                onPickLetter={enterLetter}
+                onBackspace={() => {
+                  if (!selCell) return;
+                  const prefilled = board.prefilledCells || {};
+                  const curK = `${selCell.row},${selCell.col}`;
+                  if (entries[curK] && !prefilled[curK]) {
                     const next = { ...entries };
-                    delete next[`${selCell.row},${selCell.col}`];
+                    delete next[curK];
                     setEntries(next);
-                  }}
-                >
-                  ⌫
-                </button>
-              </div>
+                    return;
+                  }
+                  const w = board.words?.find((x: any) => x.id === selWordId);
+                  if (w) {
+                    const pos = w.direction === 'H' ? selCell.col - w.startCol : selCell.row - w.startRow;
+                    for (let i = pos - 1; i >= 0; i--) {
+                      const r = w.direction === 'H' ? w.startRow : w.startRow + i;
+                      const c = w.direction === 'H' ? w.startCol + i : w.startCol;
+                      const pk = `${r},${c}`;
+                      if (!prefilled[pk]) {
+                        setSelCell({ row: r, col: c });
+                        if (entries[pk]) {
+                          const next = { ...entries };
+                          delete next[pk];
+                          setEntries(next);
+                        }
+                        break;
+                      }
+                    }
+                  }
+                }}
+              />
 
               <div style={{ textAlign: 'center' }}>
                 <button

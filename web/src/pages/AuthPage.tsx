@@ -366,43 +366,31 @@ export function AuthPage() {
           </div>
         </div>
 
-        {/* Centered Android APK Download Icon at Bottom of Login Page */}
-        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 18 }}>
+        {/* Compact Android APK Icon-Only Download Attached at Bottom Center */}
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 28, paddingBottom: 2 }}>
           <a
             href="/downloads/zypword-android.apk"
             download="ZypWord-Android.apk"
             title="Download ZypWord Android APK"
+            aria-label="Download ZypWord Android APK"
             onClick={() => soundEngine.click()}
             style={{
+              width: 34,
+              height: 34,
+              borderRadius: 11,
+              background: 'rgba(61, 220, 132, 0.14)',
+              border: '1px solid rgba(61, 220, 132, 0.5)',
+              boxShadow: '0 0 12px rgba(61, 220, 132, 0.22)',
               display: 'inline-flex',
-              flexDirection: 'column',
               alignItems: 'center',
-              gap: 5,
+              justifyContent: 'center',
               textDecoration: 'none',
-              color: '#3DDC84',
               cursor: 'pointer',
             }}
           >
-            <div
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 16,
-                background: 'rgba(61, 220, 132, 0.14)',
-                border: '1.5px solid rgba(61, 220, 132, 0.55)',
-                boxShadow: '0 0 18px rgba(61, 220, 132, 0.25)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="#3DDC84">
-                <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85a.637.637 0 0 0-.83.22l-1.88 3.24a11.463 11.463 0 0 0-8.94 0L5.65 5.67a.643.643 0 0 0-.87-.2c-.28.18-.37.54-.22.83L6.4 9.48A10.78 10.78 0 0 0 1 18h22a10.78 10.78 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z" />
-              </svg>
-            </div>
-            <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.04em' }}>
-              Download Android APK
-            </span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="#3DDC84">
+              <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85a.637.637 0 0 0-.83.22l-1.88 3.24a11.463 11.463 0 0 0-8.94 0L5.65 5.67a.643.643 0 0 0-.87-.2c-.28.18-.37.54-.22.83L6.4 9.48A10.78 10.78 0 0 0 1 18h22a10.78 10.78 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z" />
+            </svg>
           </a>
         </div>
       </div>
