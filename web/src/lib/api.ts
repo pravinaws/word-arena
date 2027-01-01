@@ -1,7 +1,13 @@
-export const API_BASE =
-  import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1';
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
 export const SOCKET_URL =
-  import.meta.env.VITE_SOCKET_URL || 'http://localhost:3000';
+  import.meta.env.VITE_SOCKET_URL ||
+  (isLocalHost ? 'http://localhost:3000' : typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000');
+
+export const API_BASE =
+  import.meta.env.VITE_API_URL || `${SOCKET_URL}/api/v1`;
 
 export function getStoredToken(): string | null {
   return localStorage.getItem('wra_token');

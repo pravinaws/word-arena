@@ -4,6 +4,9 @@ dotenv.config();
 
 import { NestFactory } from '@nestjs/core';
 import { Logger, RequestMethod } from '@nestjs/common';
+import * as express from 'express';
+import * as fs from 'fs';
+import * as path from 'path';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
@@ -25,6 +28,17 @@ async function bootstrap() {
   app.setGlobalPrefix('api/v1', {
     exclude: [{ path: 'health', method: RequestMethod.GET }],
   });
+
+  // Serve built React Web & Android Simulator UI on the same production domain (e.g. https://zypword.com)
+  const webDistDir = path.resolve(__dirname, '../../web/dist');
+  if (fs.existsSync(webDistDir)) {
+    const expressApp = app.getHttpAdapter().getInstance();
+    expressApp.use(express.static(webDistDir));
+    expressApp.get(/^(?!\/api\/|\/health|\/socket\.io).*/, (_req: any, res: any) => {
+      res.sendFile(path.join(webDistDir, 'index.html'));
+    });
+    Logger.log(`Serving ZypWord frontend from ${webDistDir}`, 'Bootstrap');
+  }
 
   const port = Number(process.env.PORT || 3000);
   await app.listen(port);
