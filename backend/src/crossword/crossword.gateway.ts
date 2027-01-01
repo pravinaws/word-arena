@@ -85,11 +85,11 @@ export class CrosswordGateway implements OnModuleInit {
    */
   ensureFiveCommonLobbies() {
     const presets = [
-      { code: 'CW50A1', name: 'Rookie Neon Table', fee: 50, level: 2 },
-      { code: 'CW100B', name: 'Pro Surge Table', fee: 100, level: 5 },
-      { code: 'CW250C', name: 'Cyber Blitz Table', fee: 250, level: 12 },
-      { code: 'CW500D', name: 'Champion Vault Table', fee: 500, level: 25 },
-      { code: 'CW1000', name: 'Grandmaster Arena', fee: 1000, level: 50 },
+      { code: 'CW50A1', name: 'Neon Challenge Table', fee: 50, level: 120, diff: 'soft' as const },
+      { code: 'CW100B', name: 'Pro Surge Challenge', fee: 100, level: 240, diff: 'easy' as const },
+      { code: 'CW250C', name: 'Cyber Blitz Challenge', fee: 250, level: 360, diff: 'easy' as const },
+      { code: 'CW500D', name: 'Champion Vault Hard', fee: 500, level: 520, diff: 'hard' as const },
+      { code: 'CW1000', name: 'Grandmaster Hard Arena', fee: 1000, level: 720, diff: 'hard' as const },
     ];
 
     for (const p of presets) {
@@ -101,7 +101,7 @@ export class CrosswordGateway implements OnModuleInit {
         this.rooms.set(p.code, {
           roomCode: p.code,
           name: p.name,
-          difficulty: p.level <= 3 ? 'soft' : p.level <= 15 ? 'easy' : 'hard',
+          difficulty: p.diff,
           hostUserId: null,
           levelNumber: p.level,
           entryFeeCoins: p.fee,
@@ -121,6 +121,50 @@ export class CrosswordGateway implements OnModuleInit {
     }
   }
 
+  /**
+   * Returns live multiplayer stats & active player IDs for the Admin Command Dashboard & Live Map.
+   */
+  getLiveStats() {
+    const connectedSockets = this.server?.sockets?.sockets?.size ?? 0;
+    const livePlayerIds = new Set<string>();
+    const activeRooms: Array<{
+      roomCode: string;
+      name: string;
+      status: string;
+      difficulty: string;
+      entryFeeCoins: number;
+      prizePoolCoins: number;
+      playerCount: number;
+      maxPlayers: number;
+    }> = [];
+
+    for (const r of this.rooms.values()) {
+      const activePlayers = Array.from(r.players.values()).filter((p) => !p.left);
+      for (const p of activePlayers) livePlayerIds.add(p.userId);
+      if (r.status === 'waiting' || r.status === 'in_progress' || r.status === 'countdown') {
+        activeRooms.push({
+          roomCode: r.roomCode,
+          name: r.name,
+          status: r.status,
+          difficulty: r.difficulty,
+          entryFeeCoins: r.entryFeeCoins,
+          prizePoolCoins: r.prizePoolCoins,
+          playerCount: activePlayers.length,
+          maxPlayers: r.maxPlayers,
+        });
+      }
+    }
+
+    return {
+      connectedSockets,
+      livePlayerIds: Array.from(livePlayerIds),
+      livePlayersCount: Math.max(connectedSockets, livePlayerIds.size),
+      activeLobbiesCount: activeRooms.filter((r) => r.status === 'waiting').length,
+      liveMatchesCount: activeRooms.filter((r) => r.status === 'in_progress').length,
+      activeRooms,
+    };
+  }
+
   private autoRoomCounter = 1;
 
   /**
@@ -136,10 +180,10 @@ export class CrosswordGateway implements OnModuleInit {
 
     if (openWaiting.length < 2) {
       const templates = [
-        { name: 'Live Neon Surge', fee: 50, level: 3, diff: 'soft' as const, maxP: 3 },
-        { name: 'Live Pro Arena', fee: 100, level: 12, diff: 'easy' as const, maxP: 6 },
-        { name: 'Live Cyber Blitz', fee: 250, level: 25, diff: 'easy' as const, maxP: 6 },
-        { name: 'Live Hard Master', fee: 500, level: 250, diff: 'hard' as const, maxP: 6 },
+        { name: 'Live Neon Challenge', fee: 50, level: 140, diff: 'soft' as const, maxP: 4 },
+        { name: 'Live Pro Challenge', fee: 100, level: 280, diff: 'easy' as const, maxP: 6 },
+        { name: 'Live Cyber Challenge', fee: 250, level: 420, diff: 'hard' as const, maxP: 6 },
+        { name: 'Live Master Hard', fee: 500, level: 650, diff: 'hard' as const, maxP: 6 },
       ];
       // Always auto-create 2 fresh live lobbies when consumed
       for (let i = 0; i < 2; i++) {
@@ -330,20 +374,28 @@ export class CrosswordGateway implements OnModuleInit {
         clearInterval(cd);
         room.status = 'in_progress';
         room.startedAtMs = Date.now();
+        const clientBoard = {
+          ...toClientCrosswordBoard(room.puzzleId, room.board),
+          timeLimitSec: 1800,
+          playUntilSolved: true,
+        };
         this.server.to(code).emit('cw:start_board', {
           roomCode: code,
           serverStartedAt: room.startedAtMs,
-          board: toClientCrosswordBoard(room.puzzleId, room.board),
+          playUntilSolved: true,
+          board: clientBoard,
           room: this.serializeRoom(room),
         });
 
+        // Players keep playing until someone solves the harder challenge and wins the coin prize
+        // (30-minute safety cap only to prevent stale memory rooms if all players disconnect)
         room.matchTimer = setTimeout(() => {
           if (room.status === 'in_progress') {
             room.status = 'finished';
             this.server.to(code).emit('cw:finished', {
               roomCode: code,
               draw: true,
-              reason: 'Time Up — Match Draw!',
+              reason: 'Match expired after 30 minutes without a solution.',
               completedSolution: Object.fromEntries(
                 room.board.cells.map((c) => [`${c.row},${c.col}`, c.letter]),
               ),
@@ -357,7 +409,7 @@ export class CrosswordGateway implements OnModuleInit {
             });
             this.ensureFiveCommonLobbies();
           }
-        }, room.board.timeLimitSec * 1000);
+        }, 1800 * 1000);
       }
     }, 1000);
   }
@@ -503,9 +555,9 @@ export class CrosswordGateway implements OnModuleInit {
 
     const difficulty: 'soft' | 'easy' | 'hard' =
       body?.difficulty === 'soft' || body?.difficulty === 'hard' ? body.difficulty : 'easy';
-    // Harder challenge boards for HARD difficulty (level 250 = long intersecting words)
-    const defaultLevel = difficulty === 'soft' ? 2 : difficulty === 'hard' ? 250 : 12;
-    const levelNumber = Math.max(1, Math.min(1000, Number(body?.levelNumber || defaultLevel)));
+    // Harder challenge boards across all difficulties so players race and keep playing until solved
+    const defaultLevel = difficulty === 'soft' ? 120 : difficulty === 'hard' ? 620 : 320;
+    const levelNumber = Math.max(100, Math.min(1000, Number(body?.levelNumber || defaultLevel)));
     const maxPlayers = Math.min(10, Math.max(3, Number(body?.maxPlayers || 3)));
     const entryFeeCoins = Math.min(500000, Math.max(0, Math.floor(Number(body?.entryFeeCoins ?? 100))));
     const roomCode = genRoomCode();

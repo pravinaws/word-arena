@@ -34,8 +34,108 @@ import { SettingsPage } from './pages/SettingsPage';
 import { CurrencyPopup } from './components/CurrencyPopup';
 import { soundEngine } from './lib/sound';
 
+function AdminPortalGate() {
+  const { user, loginSuccess, logout } = useAuth();
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  if (user && (user.role === 'admin' || user.role === 'moderator')) {
+    return (
+      <div className="layout-shell" style={{ paddingTop: 18, paddingBottom: 32 }}>
+        <AdminDashboard standalone onLogout={logout} />
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+      <div className="neon-card pulse-glow" style={{ width: '100%', maxWidth: 420, padding: 28, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ textAlign: 'center' }}>
+          <div className="font-display" style={{ fontSize: '1.4rem', fontWeight: 900, letterSpacing: '0.1em' }}>
+            <span className="text-cyan">ZYP</span><span className="text-magenta">WORD</span>
+          </div>
+          <div className="font-display text-gold" style={{ fontSize: '0.85rem', marginTop: 4 }}>
+            ADMIN COMMAND PORTAL
+          </div>
+          <div className="text-muted" style={{ fontSize: '0.78rem', marginTop: 4 }}>
+            Sign in with your Administrator credentials to view live players, map &amp; financials.
+          </div>
+        </div>
+
+        {user && user.role !== 'admin' && user.role !== 'moderator' && (
+          <div style={{ padding: 12, borderRadius: 10, background: 'rgba(255,82,104,0.14)', border: '1px solid rgba(255,82,104,0.45)', color: '#ff9eb0', fontSize: '0.8rem', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span>Signed in as <strong>@{user.username}</strong> (Player). Admin access is required for /admin.</span>
+            <button type="button" className="btn-ghost" onClick={logout} style={{ alignSelf: 'flex-start', padding: '5px 10px', fontSize: '0.74rem' }}>
+              Switch to Admin Account
+            </button>
+          </div>
+        )}
+
+        {err && (
+          <div style={{ padding: 10, borderRadius: 10, background: 'rgba(255,82,104,0.15)', color: '#ff8ea0', fontSize: '0.8rem' }}>
+            {err}
+          </div>
+        )}
+
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setErr('');
+            try {
+              const { apiRequest } = await import('./lib/api');
+              const res = await apiRequest('/auth/login', {
+                method: 'POST',
+                body: JSON.stringify({ identifier: identifier.trim(), password }),
+              });
+              if (res?.user?.role !== 'admin' && res?.user?.role !== 'moderator') {
+                setErr('This account does not have Admin privileges.');
+              } else {
+                loginSuccess(res.accessToken, res.user);
+              }
+            } catch (ex: any) {
+              setErr(ex?.message || 'Invalid admin credentials');
+            } finally {
+              setBusy(false);
+            }
+          }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+        >
+          <input
+            className="neon-input"
+            placeholder="Admin Email or Username"
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            required
+          />
+          <input
+            className="neon-input"
+            type="password"
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          <button type="submit" className="btn-neon btn-magenta" disabled={busy}>
+            <Shield size={15} /> {busy ? 'Signing in...' : 'Sign In to Admin Dashboard'}
+          </button>
+        </form>
+
+        <a href="/" className="text-muted" style={{ textAlign: 'center', fontSize: '0.76rem', textDecoration: 'none', marginTop: 4 }}>
+          ← Return to ZypWord Player App
+        </a>
+      </div>
+    </div>
+  );
+}
+
 function ArenaAppShell() {
   const { user, loading, logout } = useAuth();
+  const isAdminRoute =
+    typeof window !== 'undefined' &&
+    window.location.pathname.replace(/\/+$/, '').toLowerCase() === '/admin';
   const initialPreview =
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('preview') === 'kotlin';
@@ -71,6 +171,11 @@ function ArenaAppShell() {
         <div className="font-display text-cyan">LOADING ZYPWORD...</div>
       </div>
     );
+  }
+
+  // Dedicated /admin route — works on desktop & mobile directly
+  if (isAdminRoute) {
+    return <AdminPortalGate />;
   }
 
   // On any Mobile Browser / Mobile Tab, automatically display the full-screen Kotlin Mobile UI!
