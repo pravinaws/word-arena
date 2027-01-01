@@ -128,6 +128,7 @@ export function KotlinPreviewPage() {
   const [lobbyMaxPlayers, setLobbyMaxPlayers] = useState<number>(3);
   const [lobbiesSyncing, setLobbiesSyncing] = useState(false);
   const [lobbyActionMsg, setLobbyActionMsg] = useState<string | null>(null);
+  const [lobbyErrorMsg, setLobbyErrorMsg] = useState('');
   const [status, setStatus] = useState('Connected • Live');
 
   // Home live widgets inside Android frame
@@ -507,7 +508,12 @@ export function KotlinPreviewPage() {
 
   const createAndroidLobby = () => {
     if (lobbyActionMsg) return;
+    setLobbyErrorMsg('');
     setLobbyActionMsg('Creating...');
+    const guard = window.setTimeout(() => {
+      setLobbyActionMsg(null);
+      setLobbyErrorMsg('Connection slow — please try again.');
+    }, 6000);
     const socket = getArenaSocket();
     socket.emit(
       'cw:create',
@@ -517,15 +523,18 @@ export function KotlinPreviewPage() {
         entryFeeCoins: lobbyFee,
       },
       (res: any) => {
+        clearTimeout(guard);
         setLobbyActionMsg(null);
         if (!res?.ok) {
           soundEngine.wrong();
           const msg = res?.error || 'Could not create lobby';
           setStatus(msg);
+          setLobbyErrorMsg(msg);
           if (/play chance/i.test(msg)) setNoChanceOpen(true);
           return;
         }
         soundEngine.coinUse();
+        setLobbyErrorMsg('');
         setActiveLobby(res.room);
         setLobbyPlayers(res.room.players || []);
         setLobbyBoard(null);
@@ -542,18 +551,26 @@ export function KotlinPreviewPage() {
   const joinAndroidLobby = (codeOverride?: string) => {
     const target = (codeOverride || roomCode).trim().toUpperCase();
     if (!target || lobbyActionMsg) return;
+    setLobbyErrorMsg('');
     setLobbyActionMsg(`Joining ${target}...`);
+    const guard = window.setTimeout(() => {
+      setLobbyActionMsg(null);
+      setLobbyErrorMsg('Connection slow — please tap Join again.');
+    }, 6000);
     const socket = getArenaSocket();
     socket.emit('cw:join', { roomCode: target }, (res: any) => {
+      clearTimeout(guard);
       setLobbyActionMsg(null);
       if (!res?.ok) {
         soundEngine.wrong();
         const msg = res?.error || 'Lobby not found';
         setStatus(msg);
+        setLobbyErrorMsg(msg);
         if (/play chance/i.test(msg)) setNoChanceOpen(true);
         return;
       }
       soundEngine.coinUse();
+      setLobbyErrorMsg('');
       setActiveLobby(res.room);
       setLobbyPlayers(res.room.players || []);
       setLobbyWaitSec(res.room.lobbySecondsLeft ?? 50);
@@ -1903,8 +1920,13 @@ export function KotlinPreviewPage() {
                             onChange={(e) => setLobbyFee(Math.min(500000, Math.max(0, Number(e.target.value) || 0)))}
                           />
                           <button type="button" className="btn-neon btn-gold" style={{ padding: '9px', fontSize: '0.76rem' }} disabled={!!lobbyActionMsg} onClick={createAndroidLobby}>
-                            {lobbyActionMsg ? <><span className="neon-spinner" /> {lobbyActionMsg}</> : `+ CREATE LOBBY (${lobbyFee}C)`}
+                            {lobbyActionMsg ? <><span className="neon-spinner" /> {lobbyActionMsg}</> : `+ CREATE LOBBY (${lobbyFee.toLocaleString()}C)`}
                           </button>
+                          {lobbyErrorMsg && (
+                            <div style={{ padding: '7px 9px', borderRadius: 9, background: 'rgba(255,82,104,0.2)', border: '1px solid var(--neon-red)', color: '#ffa2b0', fontSize: '0.68rem', fontWeight: 700 }}>
+                              {lobbyErrorMsg}
+                            </div>
+                          )}
                         </div>
 
                         {/* Search / Paste Lobby Code + Sync Live Lobbies */}
@@ -1926,6 +1948,7 @@ export function KotlinPreviewPage() {
                               disabled={lobbiesSyncing}
                               onClick={() => {
                                 soundEngine.click();
+                                setLobbyErrorMsg('');
                                 setLobbiesSyncing(true);
                                 apiRequest(`/crossword/lobbies${roomCode.trim() ? `?q=${encodeURIComponent(roomCode.trim())}` : ''}`)
                                   .then(setOpenLobbies)
@@ -1936,6 +1959,11 @@ export function KotlinPreviewPage() {
                               {lobbiesSyncing ? <span className="neon-spinner" /> : 'Sync'}
                             </button>
                           </div>
+                          {lobbyErrorMsg && (
+                            <div style={{ padding: '7px 9px', borderRadius: 9, background: 'rgba(255,82,104,0.2)', border: '1px solid var(--neon-red)', color: '#ffa2b0', fontSize: '0.68rem', fontWeight: 700 }}>
+                              {lobbyErrorMsg}
+                            </div>
+                          )}
 
                           {(() => {
                             const q = roomCode.trim().toUpperCase();

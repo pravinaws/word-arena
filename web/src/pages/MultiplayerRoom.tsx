@@ -237,7 +237,12 @@ export function MultiplayerRoom() {
     setError('');
     setStatusMsg('');
     setLobbyActionBusy(`Joining ${target}...`);
+    const guard = window.setTimeout(() => {
+      setLobbyActionBusy(null);
+      setError('Connection slow — please try joining again.');
+    }, 6000);
     getArenaSocket().emit('cw:join', { roomCode: target }, (res: any) => {
+      clearTimeout(guard);
       setLobbyActionBusy(null);
       if (!res?.ok) {
         const msg = res?.error || 'Lobby not found';
