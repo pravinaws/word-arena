@@ -12,7 +12,18 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.enableCors({
-    origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : '*',
+    origin: (origin, callback) => {
+      // Allow same-origin, mobile apps, localhost, LAN (192.168.x.x / 10.x.x.x), or configured CORS_ORIGIN
+      if (!origin) return callback(null, true);
+      if (/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/i.test(origin)) {
+        return callback(null, true);
+      }
+      if (!process.env.CORS_ORIGIN || process.env.CORS_ORIGIN === '*') {
+        return callback(null, true);
+      }
+      const allowed = process.env.CORS_ORIGIN.split(',').map((s) => s.trim());
+      return callback(null, allowed.includes(origin));
+    },
     credentials: true,
   });
 
@@ -41,7 +52,7 @@ async function bootstrap() {
   }
 
   const port = Number(process.env.PORT || 3000);
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
   Logger.log(`ZypWord backend running on http://localhost:${port}`, 'Bootstrap');
   Logger.log(`Health check: http://localhost:${port}/health`, 'Bootstrap');
 }

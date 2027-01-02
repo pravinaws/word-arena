@@ -1,10 +1,14 @@
-const isLocalHost =
+const isViteDevPort =
   typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+  ['5173', '5174', '5175'].includes(window.location.port);
 
 export const SOCKET_URL =
   import.meta.env.VITE_SOCKET_URL ||
-  (isLocalHost ? 'http://localhost:3000' : typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000');
+  (typeof window !== 'undefined'
+    ? isViteDevPort
+      ? `${window.location.protocol}//${window.location.hostname}:3000`
+      : window.location.origin
+    : 'http://localhost:3000');
 
 export const API_BASE =
   import.meta.env.VITE_API_URL || `${SOCKET_URL}/api/v1`;
