@@ -24,6 +24,7 @@ interface CrosswordRoomPlayer {
   userId: string;
   username: string;
   displayName: string;
+  socketId?: string;
   ready: boolean;
   progressPct: number;
   correctWordsCount: number;
@@ -379,6 +380,22 @@ export class CrosswordGateway implements OnModuleInit {
     }, waitSeconds * 1000);
   }
 
+  private emitToRoomAndSeats(room: ActiveCrosswordRoom, event: string, payload: any) {
+    if (!this.server) return;
+    const emittedSockets = new Set<string>();
+    const roomSockets = this.server.sockets.adapter.rooms.get(room.roomCode);
+    if (roomSockets) {
+      roomSockets.forEach((sid) => emittedSockets.add(sid));
+    }
+    this.server.to(room.roomCode).emit(event, payload);
+    // Guarantee delivery to every seated player's latest socketId even if they missed a room join
+    for (const p of room.players.values()) {
+      if (p.socketId && !p.left && !emittedSockets.has(p.socketId)) {
+        this.server.to(p.socketId).emit(event, payload);
+      }
+    }
+  }
+
   private launchCountdownAndBoard(room: ActiveCrosswordRoom) {
     if (room.status !== 'waiting') return;
     this.clearLobbyTimer(room);
@@ -386,12 +403,12 @@ export class CrosswordGateway implements OnModuleInit {
     room.status = 'countdown';
     this.broadcastLiveLobbies();
     let sec = 3;
-    this.server.to(code).emit('cw:countdown', { roomCode: code, secondsLeft: sec });
+    this.emitToRoomAndSeats(room, 'cw:countdown', { roomCode: code, secondsLeft: sec });
 
     const cd = setInterval(() => {
       sec -= 1;
       if (sec > 0) {
-        this.server.to(code).emit('cw:countdown', { roomCode: code, secondsLeft: sec });
+        this.emitToRoomAndSeats(room, 'cw:countdown', { roomCode: code, secondsLeft: sec });
       } else {
         clearInterval(cd);
         room.status = 'in_progress';
@@ -401,13 +418,15 @@ export class CrosswordGateway implements OnModuleInit {
           timeLimitSec: 1800,
           playUntilSolved: true,
         };
-        this.server.to(code).emit('cw:start_board', {
+        const startPayload = {
           roomCode: code,
           serverStartedAt: room.startedAtMs,
           playUntilSolved: true,
           board: clientBoard,
           room: this.serializeRoom(room),
-        });
+        };
+        this.emitToRoomAndSeats(room, 'cw:start_board', startPayload);
+        this.emitToRoomAndSeats(room, 'cw:room_state', startPayload.room);
 
         // Players keep playing until someone solves the harder challenge and wins the coin prize
         // (30-minute safety cap only to prevent stale memory rooms if all players disconnect)
@@ -615,6 +634,7 @@ export class CrosswordGateway implements OnModuleInit {
             userId: u.userId,
             username: u.username,
             displayName: u.displayName,
+            socketId: client.id,
             ready: true,
             progressPct: 0,
             correctWordsCount: 0,
@@ -679,11 +699,15 @@ export class CrosswordGateway implements OnModuleInit {
         userId: u.userId,
         username: u.username,
         displayName: u.displayName,
+        socketId: client.id,
         ready: true,
         progressPct: 0,
         correctWordsCount: 0,
         left: false,
       });
+    } else {
+      const existingPlayer = room.players.get(u.userId);
+      if (existingPlayer) existingPlayer.socketId = client.id;
     }
 
     await client.join(code);
@@ -691,7 +715,7 @@ export class CrosswordGateway implements OnModuleInit {
       this.scheduleLobbyWait(room, 50);
     }
     const snapshot = this.serializeRoom(room);
-    this.server.to(code).emit('cw:room_state', snapshot);
+    this.emitToRoomAndSeats(room, 'cw:room_state', snapshot);
     client.emit('cw:room_state', snapshot);
     this.broadcastLiveLobbies();
 
@@ -722,6 +746,11 @@ export class CrosswordGateway implements OnModuleInit {
     const room = this.rooms.get(code);
     if (!room) return { ok: false, error: 'Room not found' };
     await client.join(code);
+    const u = await this.authenticateSocket(client);
+    if (u) {
+      const p = room.players.get(u.userId);
+      if (p) p.socketId = client.id;
+    }
     const snapshot = this.serializeRoom(room);
     return {
       ok: true,
@@ -781,6 +810,9 @@ export class CrosswordGateway implements OnModuleInit {
     const code = (body?.roomCode || '').trim().toUpperCase();
     const room = this.rooms.get(code);
     if (!room) return { ok: false, error: 'Room not found' };
+    await client.join(code);
+    const hostPlayer = room.players.get(u.userId);
+    if (hostPlayer) hostPlayer.socketId = client.id;
     if (room.hostUserId && room.hostUserId !== u.userId) {
       return { ok: false, error: 'Only the lobby host can start' };
     }
