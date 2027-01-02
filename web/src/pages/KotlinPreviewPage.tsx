@@ -518,10 +518,15 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
       if (typeof roomSnap.lobbySecondsLeft === 'number') setLobbyWaitSec(roomSnap.lobbySecondsLeft);
     };
     const onCwTimer = (p: { secondsLeft: number }) => setLobbyWaitSec(p.secondsLeft);
-    const onCwCountdown = (p: { secondsLeft: number }) => {
+    const onCwCountdown = (p: { secondsLeft: number; room?: any }) => {
       soundEngine.countdown();
+      if (p.room) {
+        setActiveLobby(p.room);
+        setLobbyPlayers(p.room.players || []);
+      }
       setLobbyCountdown(p.secondsLeft);
       setLobbyWaitSec(null);
+      setTab('arena');
       setStatus(`Game starting in ${p.secondsLeft}...`);
     };
     const onCwStartBoard = (p: { board: any; room?: any }) => {
@@ -620,6 +625,10 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
         setLobbyPlayers(res.room.players || []);
         if (typeof res.room.lobbySecondsLeft === 'number') {
           setLobbyWaitSec(res.room.lobbySecondsLeft);
+        }
+        if (typeof res.room.countdownSec === 'number') {
+          setLobbyCountdown(res.room.countdownSec);
+          setLobbyWaitSec(null);
         }
         if (res.board && !lobbyBoard) {
           setLobbyCountdown(null);
@@ -2308,6 +2317,50 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                           )}
                         </div>
 
+                        {/* FULL-SCREEN ALL-SEATS 3..2..1 COUNTDOWN OVERLAY */}
+                        {lobbyCountdown !== null && !lobbyBoard && (
+                          <div
+                            style={{
+                              position: fullScreenMobile ? 'fixed' : 'absolute',
+                              inset: 0,
+                              zIndex: 80,
+                              background: 'radial-gradient(circle at 50% 35%, rgba(119,59,255,0.42), rgba(9,11,26,0.97) 72%)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              padding: 24,
+                              gap: 18,
+                              textAlign: 'center',
+                            }}
+                          >
+                            <div className="badge-pill" style={{ background: 'rgba(255,202,87,0.2)', color: 'var(--neon-gold)', border: '1px solid var(--neon-gold)' }}>
+                              🏆 WIN {Math.floor((activeLobby.prizePoolCoins || (activeLobby.entryFeeCoins || 0) * (activeLobby.maxPlayers || 3)) * 0.7).toLocaleString()} COINS
+                            </div>
+                            <div className="font-display text-cyan" style={{ fontSize: '0.95rem', letterSpacing: '0.16em' }}>
+                              ALL SEATS READY • LAUNCHING CROSSBOARD
+                            </div>
+                            <div
+                              key={lobbyCountdown}
+                              className="font-display text-gold trophy-bounce"
+                              style={{
+                                fontSize: '5.5rem',
+                                lineHeight: 1,
+                                textShadow: '0 0 40px rgba(255,202,87,0.8), 0 0 70px rgba(54,229,255,0.45)',
+                              }}
+                            >
+                              {lobbyCountdown}
+                            </div>
+                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', maxWidth: 320 }}>
+                              {lobbyPlayers.filter((p) => !p.left).map((p) => (
+                                <span key={p.userId} className="badge-pill" style={{ background: 'rgba(41,230,140,0.16)', color: '#29E68C', border: '1px solid rgba(41,230,140,0.45)' }}>
+                                  ● {p.displayName || p.username}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
                         {/* AUTO-DISPLAYED FULL-SCREEN LIVE SYNCHRONIZED CROSSWORD BOARD */}
                         {lobbyBoard ? (
                           <div
@@ -2591,7 +2644,11 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                                 style={{ width: '100%', padding: '8px', fontSize: '0.72rem' }}
                                 onClick={() => {
                                   getArenaSocket().emit('cw:start', { roomCode: activeLobby.roomCode, allowSolo: true }, (r: any) => {
-                                    if (!r?.ok) setStatus(r?.error || 'Cannot start');
+                                    if (!r?.ok) {
+                                      setStatus(r?.error || 'Cannot start');
+                                    } else {
+                                      setLobbyCountdown(3);
+                                    }
                                   });
                                 }}
                               >

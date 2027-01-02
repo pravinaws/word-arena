@@ -89,8 +89,12 @@ export function MultiplayerRoom() {
       if (typeof snap.lobbySecondsLeft === 'number') setLobbyWaitSec(snap.lobbySecondsLeft);
     };
     const onTimer = (p: { secondsLeft: number }) => setLobbyWaitSec(p.secondsLeft);
-    const onCountdown = (p: { secondsLeft: number }) => {
+    const onCountdown = (p: { secondsLeft: number; room?: any }) => {
       soundEngine.countdown();
+      if (p.room) {
+        setRoom(p.room);
+        setPlayers(p.room.players || []);
+      }
       setCountdown(p.secondsLeft);
       setLobbyWaitSec(null);
     };
@@ -193,6 +197,10 @@ export function MultiplayerRoom() {
         setPlayers(res.room.players || []);
         if (typeof res.room.lobbySecondsLeft === 'number') {
           setLobbyWaitSec(res.room.lobbySecondsLeft);
+        }
+        if (typeof res.room.countdownSec === 'number') {
+          setCountdown(res.room.countdownSec);
+          setLobbyWaitSec(null);
         }
         if (res.board && !board) {
           setCountdown(null);
@@ -554,6 +562,51 @@ export function MultiplayerRoom() {
       />
       <NoPlayChanceModal open={noChanceOpen} onClose={() => setNoChanceOpen(false)} />
 
+      {/* FULL-SCREEN ALL-SEATS 3..2..1 COUNTDOWN OVERLAY */}
+      {room && countdown !== null && !board && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 90,
+            background: 'radial-gradient(circle at 50% 35%, rgba(119,59,255,0.42), rgba(9,11,26,0.96) 72%)',
+            backdropFilter: 'blur(10px)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+            gap: 18,
+            textAlign: 'center',
+          }}
+        >
+          <div className="badge-pill" style={{ background: 'rgba(255,202,87,0.2)', color: 'var(--neon-gold)', border: '1px solid var(--neon-gold)', fontSize: '0.82rem' }}>
+            🏆 WINNING PRIZE: {Math.floor((room.prizePoolCoins || (room.entryFeeCoins || 0) * (room.maxPlayers || 3)) * 0.7).toLocaleString()} COINS
+          </div>
+          <div className="font-display text-cyan" style={{ fontSize: '1.1rem', letterSpacing: '0.18em' }}>
+            ALL SEATS READY • LAUNCHING SYNCHRONIZED CROSSBOARD
+          </div>
+          <div
+            key={countdown}
+            className="font-display text-gold trophy-bounce"
+            style={{
+              fontSize: '6.5rem',
+              lineHeight: 1,
+              textShadow: '0 0 46px rgba(255,202,87,0.85), 0 0 80px rgba(54,229,255,0.5)',
+            }}
+          >
+            {countdown}
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center', maxWidth: 460 }}>
+            {players.filter((p) => !p.left).map((p) => (
+              <span key={p.userId} className="badge-pill" style={{ background: 'rgba(41,230,140,0.16)', color: '#29E68C', border: '1px solid rgba(41,230,140,0.45)', fontSize: '0.8rem', padding: '5px 12px' }}>
+                ● {p.displayName || p.username}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Top Bar: Left Leave + Room Code (Click to Copy) + Pot + WhatsApp */}
       <div className="neon-card" style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -626,7 +679,12 @@ export function MultiplayerRoom() {
               {room.hostUserId === user?.id && (
                 <button
                   className="btn-neon btn-gold"
-                  onClick={() => getArenaSocket().emit('cw:start', { roomCode: room.roomCode, allowSolo: true })}
+                  onClick={() =>
+                    getArenaSocket().emit('cw:start', { roomCode: room.roomCode, allowSolo: true }, (r: any) => {
+                      if (!r?.ok) setError(r?.error || 'Cannot start');
+                      else setCountdown(3);
+                    })
+                  }
                 >
                   <Play size={15} /> Start Now
                 </button>

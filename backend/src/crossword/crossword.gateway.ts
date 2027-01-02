@@ -46,6 +46,7 @@ export interface ActiveCrosswordRoom {
   players: Map<string, CrosswordRoomPlayer>;
   startedAtMs: number | null;
   finishedAtMs?: number | null;
+  countdownSec?: number | null;
   lastFinishedPayload?: any;
   matchTimer: NodeJS.Timeout | null;
   lobbyEndsAtMs: number | null;
@@ -319,6 +320,7 @@ export class CrosswordGateway implements OnModuleInit {
       maxPlayers: room.maxPlayers,
       status: room.status,
       lobbySecondsLeft,
+      countdownSec: room.status === 'countdown' ? (room.countdownSec ?? 3) : null,
       players: Array.from(room.players.values()),
     };
   }
@@ -401,16 +403,20 @@ export class CrosswordGateway implements OnModuleInit {
     this.clearLobbyTimer(room);
     const code = room.roomCode;
     room.status = 'countdown';
-    this.broadcastLiveLobbies();
     let sec = 3;
-    this.emitToRoomAndSeats(room, 'cw:countdown', { roomCode: code, secondsLeft: sec });
+    room.countdownSec = sec;
+    this.broadcastLiveLobbies();
+    this.emitToRoomAndSeats(room, 'cw:countdown', { roomCode: code, secondsLeft: sec, room: this.serializeRoom(room) });
+    this.emitToRoomAndSeats(room, 'cw:room_state', this.serializeRoom(room));
 
     const cd = setInterval(() => {
       sec -= 1;
       if (sec > 0) {
-        this.emitToRoomAndSeats(room, 'cw:countdown', { roomCode: code, secondsLeft: sec });
+        room.countdownSec = sec;
+        this.emitToRoomAndSeats(room, 'cw:countdown', { roomCode: code, secondsLeft: sec, room: this.serializeRoom(room) });
       } else {
         clearInterval(cd);
+        room.countdownSec = null;
         room.status = 'in_progress';
         room.startedAtMs = Date.now();
         const clientBoard = {
