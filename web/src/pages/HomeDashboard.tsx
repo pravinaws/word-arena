@@ -531,8 +531,8 @@ export function HomeDashboard({ onNavigate }: { onNavigate: (tab: string) => voi
             </p>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn-neon" style={{ padding: '7px 13px', fontSize: '0.8rem' }} onClick={hostNetworkRoom}>
-              + Host Network Room (50C)
+            <button className="btn-neon" style={{ padding: '7px 13px', fontSize: '0.8rem' }} onClick={() => onNavigate('multiplayer')}>
+              + Host Live Crossword Room
             </button>
             <button className="btn-ghost" style={{ padding: '7px 12px', fontSize: '0.8rem' }} onClick={() => onNavigate('rewards')}>
               Invite Friends

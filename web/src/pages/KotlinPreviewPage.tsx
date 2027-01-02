@@ -2098,16 +2098,16 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                         </button>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                        {(networkRooms?.rooms || openLobbies || []).slice(0, 4).map((r: any) => (
-                          <div key={r.id || r.roomCode} style={{ padding: '7px 9px', borderRadius: 10, background: 'rgba(9,11,26,0.75)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.68rem' }}>
+                        {(openLobbies || []).slice(0, 4).map((r: any) => (
+                          <div key={r.roomCode} style={{ padding: '7px 9px', borderRadius: 10, background: 'rgba(9,11,26,0.75)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.68rem' }}>
                             <div>
                               <strong className="font-display text-cyan">{r.roomCode}</strong>
                               <div className="text-muted" style={{ fontSize: '0.6rem' }}>
-                                {r.playerCount ?? 0}/{r.maxPlayers ?? 10} live • Entry: {r.entryFeeCoins}C
+                                {r.playerCount ?? 0}/{r.maxPlayers ?? 6} live • Entry: {r.entryFeeCoins}C
                               </div>
                             </div>
                             <button type="button" className="btn-neon" style={{ padding: '4px 8px', fontSize: '0.62rem' }} onClick={() => { setTab('arena'); joinAndroidLobby(r.roomCode); }}>
-                              Join Squad
+                              Join Lobby
                             </button>
                           </div>
                         ))}
