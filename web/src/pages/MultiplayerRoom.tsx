@@ -205,6 +205,26 @@ export function MultiplayerRoom() {
             setSelCell({ row: res.board.words[0].startRow, col: res.board.words[0].startCol });
           }
         }
+        if (res.finishedPayload && !matchOver) {
+          const p = res.finishedPayload;
+          setCountdown(null);
+          setMatchOver(true);
+          if (p.completedSolution) setEntries(p.completedSolution);
+          if (p.players) setPlayers(p.players);
+          if (p.winner) {
+            setWinnerPopup({
+              winnerName: p.winner.displayName || p.winner.username,
+              subtitle: p.reason || `Completed Crossword in ${p.completionSec}s!`,
+              coinsAwarded: p.coinsAwarded ?? 0,
+              gemsAwarded: p.gemsAwarded ?? 5,
+              xpAwarded: p.xpAwarded ?? 150,
+              isLoser: p.winner.userId !== user.id,
+              completedWords: p.completedWords || [],
+              actionLabel: 'Back to Lobby →',
+            });
+          }
+          refreshUser();
+        }
       });
     };
     syncRoom();
@@ -214,7 +234,7 @@ export function MultiplayerRoom() {
       socket.off('connect', syncRoom);
       clearInterval(interval);
     };
-  }, [user?.id, room?.roomCode, !!board]);
+  }, [user?.id, room?.roomCode, !!board, matchOver]);
 
   // 1-second local lobby countdown
   useEffect(() => {

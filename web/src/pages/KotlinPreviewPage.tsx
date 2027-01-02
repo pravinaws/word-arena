@@ -631,6 +631,26 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
             setLobbySelCell({ row: res.board.words[0].startRow, col: res.board.words[0].startCol });
           }
         }
+        if (res.finishedPayload && !lobbyMatchOver) {
+          const p = res.finishedPayload;
+          setLobbyCountdown(null);
+          setLobbyMatchOver(true);
+          if (p.completedSolution) setLobbyEntries(p.completedSolution);
+          if (p.players) setLobbyPlayers(p.players);
+          if (p.winner) {
+            setWinnerPopup({
+              winnerName: p.winner.displayName || p.winner.username,
+              subtitle: p.reason || `Won Lobby ${p.roomCode}`,
+              coinsAwarded: p.coinsAwarded ?? 0,
+              gemsAwarded: p.gemsAwarded ?? 5,
+              xpAwarded: p.xpAwarded ?? 150,
+              isLoser: p.winner.userId !== user.id,
+              completedWords: p.completedWords || [],
+              actionLabel: 'Back to Lobby →',
+            });
+          }
+          refreshUser();
+        }
       });
     };
     syncRoom();
@@ -640,7 +660,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
       socket.off('connect', syncRoom);
       clearInterval(interval);
     };
-  }, [user?.id, activeLobby?.roomCode, !!lobbyBoard]);
+  }, [user?.id, activeLobby?.roomCode, !!lobbyBoard, lobbyMatchOver]);
 
   useEffect(() => {
     if (lobbyWaitSec === null || lobbyWaitSec <= 0) return;

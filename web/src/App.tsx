@@ -88,7 +88,7 @@ function AdminPortalGate() {
               const { apiRequest } = await import('./lib/api');
               const res = await apiRequest('/auth/login', {
                 method: 'POST',
-                body: JSON.stringify({ identifier: identifier.trim(), password }),
+                body: JSON.stringify({ emailOrUsername: identifier.trim(), password }),
               });
               if (res?.user?.role !== 'admin' && res?.user?.role !== 'moderator') {
                 setErr('This account does not have Admin privileges.');

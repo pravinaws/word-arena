@@ -45,6 +45,7 @@ export interface ActiveCrosswordRoom {
   players: Map<string, CrosswordRoomPlayer>;
   startedAtMs: number | null;
   finishedAtMs?: number | null;
+  lastFinishedPayload?: any;
   matchTimer: NodeJS.Timeout | null;
   lobbyEndsAtMs: number | null;
   lobbyTimer: NodeJS.Timeout | null;
@@ -531,7 +532,7 @@ export class CrosswordGateway implements OnModuleInit {
       this.logger.warn(`Could not persist crossword match history for ${room.roomCode}: ${err?.message}`);
     }
 
-    this.server.to(room.roomCode).emit('cw:finished', {
+    const finishedPayload = {
       roomCode: room.roomCode,
       draw: false,
       reason: reason || `Completed Crossword in ${(completionMs / 1000).toFixed(1)}s!`,
@@ -554,7 +555,9 @@ export class CrosswordGateway implements OnModuleInit {
         direction: w.direction,
       })),
       players: Array.from(room.players.values()),
-    });
+    };
+    room.lastFinishedPayload = finishedPayload;
+    this.server.to(room.roomCode).emit('cw:finished', finishedPayload);
 
     this.logger.log(`Crossword lobby ${room.roomCode} won by ${winner.username} (70% pot: ${winnerCoins} coins)`);
     this.ensureFiveCommonLobbies();
@@ -731,6 +734,7 @@ export class CrosswordGateway implements OnModuleInit {
               playUntilSolved: true,
             }
           : null,
+      finishedPayload: room.status === 'finished' ? room.lastFinishedPayload || null : null,
     };
   }
 
