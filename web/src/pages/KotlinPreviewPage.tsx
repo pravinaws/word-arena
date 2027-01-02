@@ -2358,9 +2358,15 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                               </div>
                             </div>
 
-                            {/* Private Synchronized Grid (Full-Screen Centered) */}
-                            <div style={{ flex: 1, overflowX: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
-                              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${lobbyBoard.cols}, 38px)`, gap: 5 }}>
+                            {/* Private Synchronized Grid (Full-Screen Centered & Auto-Scaled for All Android Screens) */}
+                            <div style={{ flex: 1, width: '100%', overflowX: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
+                              <div
+                                style={{
+                                  display: 'grid',
+                                  gridTemplateColumns: `repeat(${lobbyBoard.cols}, ${Math.max(26, Math.min(38, Math.floor(324 / Math.max(4, lobbyBoard.cols))))}px)`,
+                                  gap: lobbyBoard.cols >= 9 ? 3 : 5,
+                                }}
+                              >
                                 {Array.from({ length: lobbyBoard.rows }).map((_, r) =>
                                   Array.from({ length: lobbyBoard.cols }).map((__, c) => {
                                     const k = `${r},${c}`;
@@ -2819,8 +2825,15 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                         </div>
 
                         {/* Mobile Portrait Crossword Grid */}
-                        <div style={{ overflowX: 'auto', display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
-                          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cwBoard.cols}, 34px)`, gap: 4 }}>
+                        {/* Auto-Scaled Centered Crossword Grid for All Android / Mobile Chrome Widths */}
+                        <div style={{ width: '100%', overflowX: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
+                          <div
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: `repeat(${cwBoard.cols}, ${Math.max(26, Math.min(36, Math.floor(324 / Math.max(4, cwBoard.cols))))}px)`,
+                              gap: cwBoard.cols >= 9 ? 3 : 4,
+                            }}
+                          >
                             {Array.from({ length: cwBoard.rows }).map((_, r) =>
                               Array.from({ length: cwBoard.cols }).map((__, c) => {
                                 const k = `${r},${c}`;
