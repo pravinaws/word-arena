@@ -32,6 +32,7 @@ import { AdminDashboard } from './pages/AdminDashboard';
 import { KotlinPreviewPage } from './pages/KotlinPreviewPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { CurrencyPopup } from './components/CurrencyPopup';
+import { InstallAppBanner } from './components/InstallAppBanner';
 import { soundEngine } from './lib/sound';
 
 function AdminPortalGate() {
@@ -401,6 +402,7 @@ function ArenaAppShell() {
 export default function App() {
   return (
     <AuthProvider>
+      <InstallAppBanner />
       <ArenaAppShell />
     </AuthProvider>
   );
