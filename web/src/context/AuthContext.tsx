@@ -50,7 +50,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     else localStorage.removeItem('wra_user');
   };
 
-  const refreshUser = async () => {
+  const refreshUser = async (renewToken = false) => {
     const token = getStoredToken();
     if (!token) {
       persistUser(null);
@@ -58,10 +58,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
-      // Silently renew the signed JWT so mobile/web session never expires until explicit Logout
-      const refreshed = await apiRequest('/auth/refresh', { method: 'POST' }).catch(() => null);
-      if (refreshed?.accessToken) {
-        setStoredToken(refreshed.accessToken);
+      // Silently renew the signed JWT on app boot so mobile/web session never expires until explicit Logout
+      if (renewToken) {
+        const refreshed = await apiRequest('/auth/refresh', { method: 'POST' }).catch(() => null);
+        if (refreshed?.accessToken) {
+          setStoredToken(refreshed.accessToken);
+        }
       }
       const me = await apiRequest('/users/me');
       persistUser({
@@ -92,7 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    refreshUser();
+    refreshUser(true);
   }, []);
 
   const loginSuccess = (token: string, u: AuthUser) => {
