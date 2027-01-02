@@ -535,6 +535,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
       setLobbyMatchOver(false);
       setLobbyEntries({ ...(p.board?.prefilledCells || {}) });
       setLobbyCorrectWords([]);
+      setTab('arena');
       if (p.board?.words?.[0]) {
         setLobbySelWordId(p.board.words[0].id);
         setLobbySelCell({ row: p.board.words[0].startRow, col: p.board.words[0].startCol });
@@ -626,6 +627,7 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
           setLobbyBoard(res.board);
           setLobbyMatchOver(false);
           setLobbyEntries({ ...(res.board?.prefilledCells || {}) });
+          setTab('arena');
           if (res.board?.words?.[0]) {
             setLobbySelWordId(res.board.words[0].id);
             setLobbySelCell({ row: res.board.words[0].startRow, col: res.board.words[0].startCol });
@@ -2508,6 +2510,53 @@ export function KotlinPreviewPage({ fullScreenMobile = false }: { fullScreenMobi
                                   Verify &amp; Claim Win
                                 </button>
                               </>
+                            )}
+
+                            {/* LIVE PLAYER PROGRESS AT BOTTOM OF FULL-SCREEN CROSSBOARD */}
+                            {lobbyPlayers.length > 0 && (
+                              <div
+                                style={{
+                                  background: 'rgba(12, 18, 42, 0.88)',
+                                  border: '1px solid rgba(54, 229, 255, 0.28)',
+                                  borderRadius: 12,
+                                  padding: '8px 10px',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: 6,
+                                  maxHeight: 112,
+                                  overflowY: 'auto',
+                                }}
+                              >
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.62rem', fontWeight: 800, color: '#98A7CD', letterSpacing: '0.08em' }}>
+                                  <span>LIVE PLAYER PROGRESS ({lobbyPlayers.filter((p) => !p.left).length} PLAYING)</span>
+                                  <span className="text-cyan">SYNCED LIVE</span>
+                                </div>
+                                {[...lobbyPlayers]
+                                  .sort((a, b) => (b.progressPct || 0) - (a.progressPct || 0))
+                                  .map((p: any) => {
+                                    const pct = Math.min(100, Math.max(0, Number(p.progressPct || 0)));
+                                    const barColor = p.left
+                                      ? '#FF5268'
+                                      : pct >= 80
+                                      ? '#29E68C'
+                                      : pct >= 40
+                                      ? '#FFCA57'
+                                      : '#FB923C';
+                                    return (
+                                      <div key={p.userId} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.66rem', fontWeight: 700 }}>
+                                          <span style={{ color: p.left ? '#ff8ea0' : '#F2F6FF' }}>
+                                            {p.displayName || p.username} {p.userId === user.id ? '(You)' : ''} {p.left ? '• LEFT' : ''}
+                                          </span>
+                                          <span style={{ color: barColor, fontWeight: 800 }}>{pct}%</span>
+                                        </div>
+                                        <div style={{ height: 5, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
+                                          <div style={{ width: `${pct}%`, height: '100%', background: barColor, transition: 'width 0.25s ease' }} />
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                              </div>
                             )}
                           </div>
                         ) : (

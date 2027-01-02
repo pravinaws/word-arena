@@ -804,6 +804,52 @@ export function MultiplayerRoom() {
               </div>
             </>
           )}
+
+          {/* LIVE PLAYER PROGRESS AT BOTTOM OF CROSSBOARD */}
+          {players.length > 0 && (
+            <div
+              style={{
+                marginTop: 16,
+                padding: '12px 14px',
+                borderRadius: 14,
+                background: 'rgba(9, 11, 26, 0.72)',
+                border: '1px solid rgba(54, 229, 255, 0.25)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', fontWeight: 800, color: '#98A7CD', letterSpacing: '0.08em' }}>
+                <span>LIVE PLAYER PROGRESS ({players.filter((p) => !p.left).length} ACTIVE)</span>
+                <span className="text-cyan">REAL-TIME SYNC</span>
+              </div>
+              {[...players]
+                .sort((a, b) => (b.progressPct || 0) - (a.progressPct || 0))
+                .map((p: any) => {
+                  const pct = Math.min(100, Math.max(0, Number(p.progressPct || 0)));
+                  const barColor = p.left
+                    ? '#FF5268'
+                    : pct >= 80
+                    ? '#29E68C'
+                    : pct >= 40
+                    ? '#FFCA57'
+                    : '#FB923C';
+                  return (
+                    <div key={p.userId} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 700 }}>
+                        <span style={{ color: p.left ? '#ff8ea0' : '#F2F6FF' }}>
+                          {p.displayName || p.username} {p.userId === user?.id ? '(You)' : ''} {p.left ? '• LEFT' : ''}
+                        </span>
+                        <span style={{ color: barColor, fontWeight: 800 }}>{pct}%</span>
+                      </div>
+                      <div style={{ height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
+                        <div style={{ width: `${pct}%`, height: '100%', background: barColor, transition: 'width 0.25s ease' }} />
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
         </div>
       )}
 
